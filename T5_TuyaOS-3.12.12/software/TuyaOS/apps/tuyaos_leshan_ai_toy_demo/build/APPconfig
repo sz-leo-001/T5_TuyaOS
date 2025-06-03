@@ -1,0 +1,37 @@
+menuconfig APP_CONFIG
+    config LV_COLOR_16_SWAP
+        bool
+        default n
+        
+    config LCD_SPI_DISPLAY
+        bool
+        default n
+
+    config T5_BOARD_TYPE
+    choice
+    prompt "T5_BOARD_TYPE choice"
+    default T5AI_BOARD
+
+    config T5AI_BOARD
+        bool "T5AI_BOARD"
+
+    config T5AI_BOARD_EYES
+        bool "T5AI_BOARD_EYES"
+        select LCD_SPI_DISPLAY
+        select LV_COLOR_16_SWAP
+
+    config T5AI_BOARD_EVB
+        bool "T5AI_BOARD_EVB"
+        select LCD_SPI_DISPLAY
+        select LV_COLOR_16_SWAP
+    endchoice
+
+    if (T5AI_BOARD || T5AI_BOARD_EYES)
+        config ENABLE_TUYA_CAMERA
+            bool "ENABLE_TUYA_CAMERA"
+            default n
+    endif
+
+    config ENABLE_TUYA_UI
+    bool "ENABLE_TUYA_UI"
+    default y
