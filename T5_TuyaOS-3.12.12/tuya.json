@@ -1,0 +1,39 @@
+{
+    "SDKType": "1",
+    "bv": "40.00",
+    "chipInfoList": [
+        "wireless SoC/tuya-customization/Wi-Fi/T5"
+    ],
+    "feature": "https://images.tuyacn.com/smart/sdk/25b9d371b0ec8bc6b96fddc111531f66a67efb00.json",
+    "offShelfReasonCN": "",
+    "offShelfReasonEN": "",
+    "sdkDescCN": "Wukong AI 硬件开发框架基于 TuyaOS 构建，继承了 TuyaOS 的诸多优势，如跨平台兼容性、模块化设计、低代码开发、组件化结构，以及卓越的互联互通和安全合规性。同时，该框架在文字、音频、图像处理等功能上进行了显著增强。",
+    "sdkDescEN": "On top of TuyaOS, Wukong AI Hardware Development Framework inherits many of its benefits, such as cross-platform compatibility, modular design, low-code development, component-based architecture, as well as exceptional interconnectivity and security compliance. Meanwhile, this framework has been significantly enhanced in terms of text, audio, and image processing.",
+    "sdkId": 320004,
+    "sdkName": "tuyaos-ai-T5-T5AI",
+    "sdkVerDescCN": "1. 支持音乐、故事\n2. 支持正式版本唤醒词\n3. 支持技能",
+    "sdkVerDescEN": "1. Support for music and stories.\n2. Support for the official wake-up word.\n3. Support for skills.",
+    "sdkVersion": "3.12.12",
+    "sdkVersionFileSize": "16106356",
+    "sdkVersionMd5": "d5bbc43e4b7f78d537796400cd8ed374",
+    "sdkVersionOffShelf": false,
+    "tuyaosVersion": "TuyaOS-3.12.12",
+    "typeCode": "EmbeddedPackage-AI:WuKong",
+    "typeNameCN": "AI硬件开发:WuKong",
+    "typeNameEN": "AI Development:WuKong",
+    "quickStartDemoName": "",
+    "quickStartDemoAddr": "",
+    "typeDemoName": [],
+    "typeDemoAddr": [],
+    "package": {
+        "MainPackage": {
+            "Name": "tuyaos-ai_3.12.12_T5_T5AI_0.0.41.tar.gz"
+        },
+        "Packages": [],
+        "CurrentPackage": {
+            "Name": "tuyaos-ai_3.12.12_T5_T5AI_0.0.41.tar.gz"
+        }
+    },
+    "sdkVersionId": "527032",
+    "id": 320004
+}
