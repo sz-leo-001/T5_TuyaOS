@@ -1,7 +1,0 @@
-#define LV_COLOR_16_SWAP 1
-#define LCD_SPI_DISPLAY 1
-// CONFIG_T5AI_BOARD is not set
-#define T5AI_BOARD_EYES 1
-// CONFIG_T5AI_BOARD_EVB is not set
-#define ENABLE_TUYA_CAMERA 1
-#define ENABLE_TUYA_UI 1
