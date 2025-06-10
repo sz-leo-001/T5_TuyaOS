@@ -38,6 +38,9 @@
 #include "tuya_ai_battery.h"
 #include "app_key.h"
 #include "app_touch.h"
+#include "app_a_voice.h"
+#include "app_a_pir.h"
+#include "app_a_radar.h"
 /***********************************************************
 ************************macro define************************
 ***********************************************************/
@@ -237,6 +240,20 @@ VOID mf_uart_init_callback(UINT_T baud, UINT_T bufsz)
 
     return;
 }
+void my_uart0_init(void)
+{
+    TAL_UART_CFG_T cfg;
+    memset(&cfg, 0, sizeof(TAL_UART_CFG_T));
+    cfg.base_cfg.baudrate = 115200;
+    cfg.base_cfg.databits = TUYA_UART_DATA_LEN_8BIT;
+    cfg.base_cfg.parity = TUYA_UART_PARITY_TYPE_NONE;
+    cfg.base_cfg.stopbits = TUYA_UART_STOP_LEN_1BIT;
+    cfg.rx_buffer_size = 1024;
+
+    tal_uart_init(TUYA_UART_NUM_0, &cfg);
+
+    return;    
+}
 
 /**
  * @brief mf uart free
@@ -377,11 +394,12 @@ OPERATE_RET __soc_device_init(VOID_T)
     TAL_PR_NOTICE("mf_init successfully");
 #endif
 
+
     // TODO: OEM firmware: need recovery para form json config
     TY_AI_TOY_CFG_T ai_toy_cfg  = TY_AI_TOY_CFG_DEFAULT;
 
 #if defined(T5AI_BOARD_EVB) && T5AI_BOARD_EVB == 1    
-    ty_ai_toy_mf_test_init(&ai_toy_cfg);
+    //ty_ai_toy_mf_test_init(&ai_toy_cfg);
     TAL_PR_NOTICE("ty_ai_toy_mf_test_init");
 #endif
 
@@ -428,6 +446,10 @@ OPERATE_RET __soc_device_init(VOID_T)
     /* AI toy initialization */
     TUYA_CALL_ERR_RETURN(log_seq_set_enable(FALSE));    // disable log sequence, 减少flash写入操作
     TUYA_CALL_ERR_RETURN(ty_ai_toy_init(&ai_toy_cfg));
+
+    app_voice_init();
+    app_pir_init();
+    //app_radar_init();
 
     return 0;
 }
