@@ -26,6 +26,7 @@
 #include "audio_recorder.h"
 #include "tuya_ai_proc.h"
 #include "tkl_video_enc.h"
+#include "tkl_semaphore.h"
 
 #define AI_TOY_PARA                     "ai_toy_para"
 #define LONG_KEY_TIME                   400
@@ -78,6 +79,7 @@ STATIC TY_AI_TOY_T         *s_ai_toy = NULL;
 STATIC LED_HANDLE           s_ai_toy_led;
 STATIC UINT8_T              s_lang =  TY_AI_DEFAULT_LANG;
 
+STATIC TKL_SEM_HANDLE app_tts_insert_sem;
 
 OPERATE_RET ty_ai_toy_alert(TY_AI_TOY_ALERT_TYPE type, BOOL_T send_eof);
 STATIC OPERATE_RET _report_sysinfo(VOID);
@@ -431,6 +433,17 @@ void ai_toy_audio_recoder_cb(audio_recorder_msg_t *msg, void *user_data)
     }
 }
 
+STATIC VOID_T app_tts_insert_task(VOID_T *args)
+{
+    int cnt = 0;
+    while (1) {
+        tkl_semaphore_wait(app_tts_insert_sem, 0xffffffff);
+        CONST CHAR_T *audio_data = media_src_please_again_zh;
+        UINT32_T audio_size = sizeof(media_src_please_again_zh);
+        tuya_speaker_service_tone_play_data(AI_TOY_ALERT_PLAY_ID, TUYA_AI_CHAT_AUDIO_FORMAT_MP3, audio_data, audio_size);
+    }
+    tkl_semaphore_release(tkl_semaphore_release);
+}
 
 STATIC VOID ai_toy_text_display(int type, UCHAR_T *data, INT_T len)
 {
@@ -469,6 +482,7 @@ static int ai_toy_proc_output_cb(ai_proc_msg_t *msg,  void *user_data)
         break;
 
     case AI_PROC_ASR_OK:
+        tkl_semaphore_post(app_tts_insert_sem);
         ai_toy_led_on();
         tuya_ai_display_msg(msg->data, msg->datalen, TY_DISPLAY_TP_HUMAN_CHAT);
         break;
@@ -490,6 +504,8 @@ static int ai_toy_proc_output_cb(ai_proc_msg_t *msg,  void *user_data)
 
     case AI_PROC_TTS_START:
         //! 播放&&TTS同步
+        while(tuya_speaker_service_tone_is_playing())
+            tkl_system_sleep(10);
         toy->player_stat = AI_TOY_PLAYER_REDAY;
         break;
 
@@ -851,8 +867,8 @@ VOID_T tuya_ai_camera_init(VOID_T)
     ext_conf.camera.power_pin = TUYA_GPIO_NUM_28;
     ext_conf.camera.active_level = TUYA_GPIO_LEVEL_HIGH;
 
-    vi_config.isp.width = 640;
-    vi_config.isp.height = 480;
+    vi_config.isp.width = 480;
+    vi_config.isp.height = 320;
     vi_config.isp.fps = 15;
     vi_config.pdata = &ext_conf;
     tkl_vi_init(&vi_config, 0);
@@ -1036,6 +1052,7 @@ OPERATE_RET ty_ai_toy_destroy(VOID)
     s_ai_toy = NULL;
 
     TUYA_CALL_ERR_LOG(tkl_ai_uninit());
+    tkl_semaphore_release(app_tts_insert_sem);
 
     TAL_PR_NOTICE("ty_ai_toy_destroy success");
 
@@ -1082,6 +1099,15 @@ OPERATE_RET ty_ai_toy_start(TY_AI_TOY_T *ai_toy)
     // tuya_ai_display_msg(&ai_toy->volume, 1, TY_DISPLAY_TP_VOLUME);
 
     ty_ai_proc_start(ctx->llm);
+
+    THREAD_HANDLE tts_task_handle;
+    THREAD_CFG_T thread_cfg = {
+        .thrdname = "tts_insert_task",
+        .priority = THREAD_PRIO_6,
+        .stackDepth = 2048
+    };
+    TUYA_CALL_ERR_LOG(tal_thread_create_and_start(&tts_task_handle, NULL, NULL, app_tts_insert_task, NULL, &thread_cfg));
+    tkl_semaphore_create_init(&app_tts_insert_sem, 0, 1);
 
     TAL_PR_NOTICE("ty_ai_toy_start success");
 

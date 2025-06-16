@@ -40,7 +40,7 @@ typedef void (*VoiceCmdHandler)(void);
 
 STATIC UINT8_T rx_buf[APP_VOICE_DATA_LEN] = {0};
 STATIC BOOL_T is_initialized = FALSE;
-TKL_SEM_HANDLE app_voice_sem;
+STATIC TKL_SEM_HANDLE app_voice_sem;
 
 // 命令处理函数声明
 STATIC void handle_wakeup(void);
