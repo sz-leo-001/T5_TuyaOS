@@ -367,10 +367,10 @@ STATIC VOID __key_ent_proc(INOUT KEY_ENTITY_S *key_ent)
                 if(key_ent->seq_key_cnt) {
                     key_ent->seq_key_cnt++;
                 }
-
-                if(key_ent->seq_key_cnt > 2) {
-                    key_ent->kud.call_back(key_ent->kud.port,SEQ_KEY,key_ent->seq_key_cnt);
-
+                if(key_ent->seq_key_cnt == 2) {
+                    key_ent->kud.call_back(key_ent->kud.port,DOUBLE_CLICK_KEY,key_ent->seq_key_cnt);
+                }else if(key_ent->seq_key_cnt == 3) {
+                    key_ent->kud.call_back(key_ent->kud.port,TRIPLE_CLICK_KEY,key_ent->seq_key_cnt);
                 } else if(key_ent->seq_key_cnt<=1){
                     if((FALLING_EDGE_TRIG != key_ent->kud.lp_tp) && (FALLING_LONG_TRIG != key_ent->kud.lp_tp)) {
 						if(!((LP_ONCE_TRIG == key_ent->kud.lp_tp)&&(key_ent->long_key_press))) {
