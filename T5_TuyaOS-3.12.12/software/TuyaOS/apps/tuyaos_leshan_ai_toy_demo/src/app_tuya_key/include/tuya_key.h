@@ -30,6 +30,8 @@ typedef enum {
     LONG_KEY,
 
     RELEASE_KEY,
+    DOUBLE_CLICK_KEY,
+    TRIPLE_CLICK_KEY,
 }PUSH_KEY_TYPE_E;
 
 /**

@@ -28,7 +28,7 @@
 #include "tkl_video_enc.h"
 
 #define AI_TOY_PARA                     "ai_toy_para"
-#define LONG_KEY_TIME                   400
+#define LONG_KEY_TIME                   3000
 #define TOY_SLEEP_TIMEOUT               (30 * 1000)
 
 //!  video
@@ -226,62 +226,12 @@ STATIC VOID ai_toy_key_process(UINT_T port, PUSH_KEY_TYPE_E type, INT_T cnt)
         "SEQ_KEY",
         "LONG_KEY",
         "RELEASE_KEY",
+        "DOUBLE_CLICK_KEY",
+        "TRIPLE_CLICK_KEY",
     };
 
-    TAL_PR_DEBUG("key process type: %s", keystr[type]);
 
-
-#if defined(T5AI_BOARD_EVB) && T5AI_BOARD_EVB == 1
-    if (port == TUYA_GPIO_NUM_12) {
-
-        #define TOY_VOLUME_SETUP    20
-
-        switch (type) {
-
-        case NORMAL_KEY: {  //! 音量 +
-            if (s_ai_toy && s_ai_toy->volume < 100) {
-                if (s_ai_toy->volume % TOY_VOLUME_SETUP) {
-                    s_ai_toy->volume = (s_ai_toy->volume / TOY_VOLUME_SETUP + 1) * TOY_VOLUME_SETUP;
-                } else {
-                    s_ai_toy->volume += TOY_VOLUME_SETUP;
-                }
-                TAL_PR_DEBUG("volume %d", s_ai_toy->volume);
-                tkl_ao_set_vol(TKL_AUDIO_TYPE_BOARD, TKL_AO_0, NULL, s_ai_toy->volume);
-                tuya_ai_display_msg(&s_ai_toy->volume, 1, TY_DISPLAY_TP_VOLUME);
-                _report_sysinfo();
-                CHAR_T buf[32] = {0};
-                snprintf(buf, sizeof(buf), "{\"volume\": %d}", s_ai_toy->volume);
-                wd_common_write(AI_TOY_PARA, (CONST BYTE_T *)buf, strlen(buf));
-            }
-        } break;
-
-        case LONG_KEY: {
-            TAL_PR_DEBUG("Reset ctrl data!");
-            tuya_iot_wf_gw_fast_unactive(GWCM_OLD, WF_START_SMART_AP_CONCURRENT);
-        } break;
-
-        case SEQ_KEY: {     //! 音量 -
-            if (s_ai_toy && s_ai_toy->volume > 0) {
-                if (s_ai_toy->volume % TOY_VOLUME_SETUP) {
-                    s_ai_toy->volume = (s_ai_toy->volume / TOY_VOLUME_SETUP) * TOY_VOLUME_SETUP;
-                } else {
-                    s_ai_toy->volume -= TOY_VOLUME_SETUP;
-                }
-                TAL_PR_DEBUG("volume %d", s_ai_toy->volume);
-                tkl_ao_set_vol(TKL_AUDIO_TYPE_BOARD, TKL_AO_0, NULL, s_ai_toy->volume);
-                tuya_ai_display_msg(&s_ai_toy->volume, 1, TY_DISPLAY_TP_VOLUME);
-                _report_sysinfo();
-                CHAR_T buf[32] = {0};
-                snprintf(buf, sizeof(buf), "{\"volume\": %d}", s_ai_toy->volume);
-                wd_common_write(AI_TOY_PARA, (CONST BYTE_T *)buf, strlen(buf));
-            }
-        }
-
-        }
-
-        return;
-    }
-#endif
+    TAL_PR_DEBUG("[%s %d]--------------key process type: %s, %d", __func__, __LINE__, keystr[type], cnt);
 
     GW_WIFI_NW_STAT_E cur_nw_stat = 0;
     get_wf_gw_nw_status(&cur_nw_stat);
@@ -292,41 +242,39 @@ STATIC VOID ai_toy_key_process(UINT_T port, PUSH_KEY_TYPE_E type, INT_T cnt)
     }
 
     switch (type) {
-        
-    case NORMAL_KEY: {
-        //! 按键唤醒
-        audio_recorder_start();
-    } break;
-
-    case SEQ_KEY: {
-        audio_recorder_mode_t mode = audio_recorder_mode_get();
-        mode = (mode + 1) % AUDIO_RECODER_MODE_MAX;
-		if (mode == AUDIO_RECODER_MODE_KEY_HOLD)
-		{
-		    mode = AUDIO_RECODER_MODE_KEY_ONCE;
-		}
-        audio_recorder_mode_set(mode);	
-        TAL_PR_DEBUG("audio_recorder mode %d", mode);
-        CHAR_T buf[32] = {0};
-        snprintf(buf, sizeof(buf), "{\"wakeup\": %d}", mode);
-        int ret = wd_user_param_write((CONST BYTE_T *)buf, strlen(buf));
-        //TAL_PR_DEBUG("wakeup mode param write = %d",ret);		
-    } break;
-
-    case LONG_KEY: {
-        //! 注释后，支持长按说话录音打断当前会话
-        // if (AI_TOY_IDLE == s_ai_toy->state) {
-        audio_recorder_key_vad_set(1);
-        ai_toy_state_update(s_ai_toy, AI_TOY_LISTEN);
-        // }
-    } break;
-     
-    case RELEASE_KEY: {
-        // if (AI_TOY_LISTEN == s_ai_toy->state) {
-           audio_recorder_key_vad_set(0);
-        // }
-    } break;
-
+        case NORMAL_KEY: {
+            //! 按键唤醒
+            audio_recorder_start();
+        } break;
+        case TRIPLE_CLICK_KEY: {
+            audio_recorder_mode_t mode = audio_recorder_mode_get();
+            mode = (mode + 1) % AUDIO_RECODER_MODE_MAX;
+    		if (mode == AUDIO_RECODER_MODE_KEY_HOLD)
+    		{
+    		    mode = AUDIO_RECODER_MODE_KEY_ONCE;
+    		}
+            audio_recorder_mode_set(mode);	
+            TAL_PR_DEBUG("audio_recorder mode %d", mode);
+            CHAR_T buf[32] = {0};
+            snprintf(buf, sizeof(buf), "{\"wakeup\": %d}", mode);
+            int ret = wd_user_param_write((CONST BYTE_T *)buf, strlen(buf));
+            //TAL_PR_DEBUG("wakeup mode param write = %d",ret);		
+        } break;
+        case LONG_KEY: {
+            //! 注释后，支持长按说话录音打断当前会话
+            // if (AI_TOY_IDLE == s_ai_toy->state) {
+            audio_recorder_key_vad_set(1);
+            ai_toy_state_update(s_ai_toy, AI_TOY_LISTEN);
+            // }
+        } break;
+        case RELEASE_KEY: {
+            // if (AI_TOY_LISTEN == s_ai_toy->state) {
+               audio_recorder_key_vad_set(0);
+            // }
+        } break;
+        case DOUBLE_CLICK_KEY: {
+            tuya_iot_wf_gw_reset();
+        } break;
     }
 }
 
@@ -763,7 +711,7 @@ OPERATE_RET ty_ai_toy_hardware_init(TY_AI_TOY_T *ai_toy, TY_AI_TOY_CFG_T *cfg)
     trigger_pin.low_level_detect    = TRUE;
     trigger_pin.lp_tp               = LP_ONCE_TRIG;
     trigger_pin.long_key_time       = LONG_KEY_TIME;
-    trigger_pin.seq_key_detect_time = 200;
+    trigger_pin.seq_key_detect_time = 400;
     trigger_pin.call_back           = ai_toy_key_process;
     key_init(NULL, 0, 20);
     reg_proc_key(&trigger_pin);
