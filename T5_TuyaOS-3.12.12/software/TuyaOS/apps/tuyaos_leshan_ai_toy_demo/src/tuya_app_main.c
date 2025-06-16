@@ -40,7 +40,6 @@
 #include "app_touch.h"
 #include "app_a_voice.h"
 #include "app_a_pir.h"
-#include "app_a_radar.h"
 /***********************************************************
 ************************macro define************************
 ***********************************************************/
@@ -449,7 +448,6 @@ OPERATE_RET __soc_device_init(VOID_T)
 
     app_voice_init();
     app_pir_init();
-    //app_radar_init();
 
     return 0;
 }
