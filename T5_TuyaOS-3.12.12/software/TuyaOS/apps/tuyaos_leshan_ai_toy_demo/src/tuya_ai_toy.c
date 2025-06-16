@@ -29,7 +29,7 @@
 #include "tkl_semaphore.h"
 
 #define AI_TOY_PARA                     "ai_toy_para"
-#define LONG_KEY_TIME                   400
+#define LONG_KEY_TIME                   3000
 #define TOY_SLEEP_TIMEOUT               (30 * 1000)
 
 //!  video
@@ -227,9 +227,11 @@ STATIC VOID ai_toy_key_process(UINT_T port, PUSH_KEY_TYPE_E type, INT_T cnt)
         "SEQ_KEY",
         "LONG_KEY",
         "RELEASE_KEY",
+        "DOUBLE_CLICK_KEY",
+        "TRIPLE_CLICK_KEY",
     };
 
-    TAL_PR_DEBUG("key process type: %s", keystr[type]);
+    TAL_PR_DEBUG("[%s %d]--------------key process type: %s, %d", __func__, __LINE__, keystr[type], cnt);
 
 
 #if defined(T5AI_BOARD_EVB) && T5AI_BOARD_EVB == 1
@@ -299,7 +301,7 @@ STATIC VOID ai_toy_key_process(UINT_T port, PUSH_KEY_TYPE_E type, INT_T cnt)
         audio_recorder_start();
     } break;
 
-    case SEQ_KEY: {
+    case TRIPLE_CLICK_KEY: {
         audio_recorder_mode_t mode = audio_recorder_mode_get();
         mode = (mode + 1) % AUDIO_RECODER_MODE_MAX;
 		if (mode == AUDIO_RECODER_MODE_KEY_HOLD)
@@ -813,7 +815,7 @@ OPERATE_RET ty_ai_toy_hardware_init(TY_AI_TOY_T *ai_toy, TY_AI_TOY_CFG_T *cfg)
     trigger_pin.low_level_detect    = TRUE;
     trigger_pin.lp_tp               = LP_ONCE_TRIG;
     trigger_pin.long_key_time       = LONG_KEY_TIME;
-    trigger_pin.seq_key_detect_time = 200;
+    trigger_pin.seq_key_detect_time = 400;
     trigger_pin.call_back           = ai_toy_key_process;
     key_init(NULL, 0, 20);
     reg_proc_key(&trigger_pin);
