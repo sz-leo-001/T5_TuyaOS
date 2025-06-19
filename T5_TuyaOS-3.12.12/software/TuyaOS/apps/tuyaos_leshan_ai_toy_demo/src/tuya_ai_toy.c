@@ -31,7 +31,8 @@
 #define AI_TOY_PARA                     "ai_toy_para"
 #define LONG_KEY_TIME                   3000
 #define TOY_SLEEP_TIMEOUT               (30 * 1000)
-
+#define AI_CORPUS_TIMEOUT               1500
+#define AI_CORPUS_TOTAL_NUM             3
 //!  video
 #define MAX_INPUT_RINGBUG_SIZE          (128*1024)
 #define MAX_INPUT_BUF_SIZE              (16*1024)
@@ -79,7 +80,9 @@ STATIC TY_AI_TOY_T         *s_ai_toy = NULL;
 STATIC LED_HANDLE           s_ai_toy_led;
 STATIC UINT8_T              s_lang =  TY_AI_DEFAULT_LANG;
 
-STATIC TKL_SEM_HANDLE app_tts_insert_sem;
+STATIC TIMER_ID sw_corpus_timer_id = NULL;
+STATIC TKL_SEM_HANDLE app_corpus_insert_sem = NULL;
+THREAD_HANDLE corpus_task_handle = NULL;
 
 OPERATE_RET ty_ai_toy_alert(TY_AI_TOY_ALERT_TYPE type, BOOL_T send_eof);
 STATIC OPERATE_RET _report_sysinfo(VOID);
@@ -435,22 +438,61 @@ void ai_toy_audio_recoder_cb(audio_recorder_msg_t *msg, void *user_data)
             ai_toy_state_update(ai_toy,  AI_TOY_IDLE);
             ty_ai_toy_alert(TOY_ALERT_TYPE_NETWORK_DISCONNECT, TRUE);
         }
-        TAL_PR_DEBUG("----------AUDIO_RECODER_FINSH----------");
+        
+        TAL_PR_DEBUG("------leo----AUDIO_RECODER_FINSH----------");
         break;
     }
 }
 
-STATIC VOID_T app_tts_insert_task(VOID_T *args)
+STATIC VOID_T __corpus_timer_cb(TIMER_ID timer_id, VOID_T *arg)
 {
-    int cnt = 0;
-    while (1) {
-        tkl_semaphore_wait(app_tts_insert_sem, 0xffffffff);
-        CONST CHAR_T *audio_data = media_src_please_again_zh;
-        UINT32_T audio_size = sizeof(media_src_please_again_zh);
-        tuya_speaker_service_tone_play_data(AI_TOY_ALERT_PLAY_ID, TUYA_AI_CHAT_AUDIO_FORMAT_MP3, audio_data, audio_size);
-    }
-    tkl_semaphore_release(tkl_semaphore_release);
+    tkl_semaphore_post(app_corpus_insert_sem);
 }
+
+STATIC VOID_T app_corpus_insert_task(VOID_T *args)
+{
+    static uint8_t cnt = 0;
+    INT_T ret = 0;
+    uint32_t wait_count = 0;
+    
+    while (1) {
+        // 等待信号量，无限超时
+        ret = tkl_semaphore_wait(app_corpus_insert_sem, 0xffffffff);
+        if (ret != OPRT_OK) {
+            tkl_system_sleep(1000); // 避免频繁重试
+            continue;
+        }
+        
+        // 确保计数器在有效范围内
+        if (cnt >= AI_CORPUS_TOTAL_NUM) {
+            cnt = 0;
+        }
+        
+        // 处理语料插入逻辑
+        ty_ai_toy_alert(TOY_ALART_TYPE_CORPUS_1 + cnt, TRUE);
+        tkl_system_sleep(5);
+        //bk_printf("-----------------leo  %d-----------------[%s %d]\r\n", tuya_speaker_service_tone_is_playing(), __func__, __LINE__);
+        
+        // 等待提示音播放完成，添加适当延时降低CPU使用率
+        wait_count = 0;
+        while(tuya_speaker_service_tone_is_playing()) {
+            //bk_printf("-----------------leo wait %d-----------------[%s %d]\r\n", tuya_speaker_service_tone_is_playing(), __func__, __LINE__);
+            tkl_system_sleep(1); // 增加延时时间
+            wait_count++;
+            // 防止无限等待（可选）
+            if (wait_count > 1000 * 10) { // 10秒超时 
+                bk_printf("[%s %d] Tone playing timeout\r\n", __func__, __LINE__);
+                break;
+            }
+        }
+        
+        bk_printf("[%s %d] Corpus %d completed \r\n", __func__, __LINE__, cnt);
+        
+        // 更新计数器
+        cnt = (cnt + 1) % AI_CORPUS_TOTAL_NUM;
+    }
+}
+
 
 STATIC VOID ai_toy_text_display(int type, UCHAR_T *data, INT_T len)
 {
@@ -489,7 +531,7 @@ static int ai_toy_proc_output_cb(ai_proc_msg_t *msg,  void *user_data)
         break;
 
     case AI_PROC_ASR_OK:
-        tkl_semaphore_post(app_tts_insert_sem);
+        tal_sw_timer_start(sw_corpus_timer_id, AI_CORPUS_TIMEOUT, TAL_TIMER_ONCE);
         ai_toy_led_on();
         tuya_ai_display_msg(msg->data, msg->datalen, TY_DISPLAY_TP_HUMAN_CHAT);
         break;
@@ -511,8 +553,7 @@ static int ai_toy_proc_output_cb(ai_proc_msg_t *msg,  void *user_data)
 
     case AI_PROC_TTS_START:
         //! 播放&&TTS同步
-        while(tuya_speaker_service_tone_is_playing())
-            tkl_system_sleep(10);
+        tal_sw_timer_stop(sw_corpus_timer_id);
         toy->player_stat = AI_TOY_PLAYER_REDAY;
         break;
 
@@ -971,6 +1012,41 @@ OPERATE_RET ty_ai_toy_alert(TY_AI_TOY_ALERT_TYPE type, BOOL_T send_eof)
         audio_size = (s_lang == 0) ? sizeof(media_src_free_chat_zh) : sizeof(media_src_free_chat_en); 
         break;
 
+    case TOY_ALART_TYPE_CORPUS_1:
+        audio_data = media_src_bm_1_zh;
+        audio_size = sizeof(media_src_bm_1_zh); 
+        break;
+
+    case TOY_ALART_TYPE_CORPUS_2:
+        audio_data = media_src_bm_2_zh;
+        audio_size = sizeof(media_src_bm_2_zh);
+        break;
+
+    case TOY_ALART_TYPE_CORPUS_3:
+        audio_data = media_src_bm_3_zh;
+        audio_size = sizeof(media_src_bm_3_zh);
+        break;
+
+    /*case TOY_ALART_TYPE_CORPUS_4:
+        audio_data = media_src_bm_4_zh;
+        audio_size = sizeof(media_src_bm_4_zh);
+        break;
+
+    case TOY_ALART_TYPE_CORPUS_5:
+        audio_data = media_src_bm_5_zh;
+        audio_size = sizeof(media_src_bm_5_zh);
+        break;
+
+    case TOY_ALART_TYPE_CORPUS_6:
+        audio_data = media_src_bm_6_zh;
+        audio_size = sizeof(media_src_bm_6_zh);
+        break;
+
+    case TOY_ALART_TYPE_CORPUS_7:
+        audio_data = media_src_bm_7_zh;
+        audio_size = sizeof(media_src_bm_7_zh);
+        break;*/
+
     default:
         return OPRT_INVALID_PARM;
     }
@@ -1059,7 +1135,19 @@ OPERATE_RET ty_ai_toy_destroy(VOID)
     s_ai_toy = NULL;
 
     TUYA_CALL_ERR_LOG(tkl_ai_uninit());
-    tkl_semaphore_release(app_tts_insert_sem);
+
+    if (sw_corpus_timer_id) {
+        tal_sw_timer_stop(sw_corpus_timer_id);
+        tal_sw_timer_delete(sw_corpus_timer_id);
+        sw_corpus_timer_id = NULL;
+    }
+
+    if (corpus_task_handle) {
+        tal_thread_delete(corpus_task_handle);
+    }
+    if (app_corpus_insert_sem) {
+        tkl_semaphore_release(app_corpus_insert_sem);
+    }
 
     TAL_PR_NOTICE("ty_ai_toy_destroy success");
 
@@ -1107,14 +1195,16 @@ OPERATE_RET ty_ai_toy_start(TY_AI_TOY_T *ai_toy)
 
     ty_ai_proc_start(ctx->llm);
 
-    THREAD_HANDLE tts_task_handle;
+    TUYA_CALL_ERR_GOTO(tal_sw_timer_create(__corpus_timer_cb, NULL, &sw_corpus_timer_id), __error);
+    tal_sw_timer_stop(sw_corpus_timer_id);
+    TUYA_CALL_ERR_GOTO(tkl_semaphore_create_init(&app_corpus_insert_sem, 0, 1), __error);
+
     THREAD_CFG_T thread_cfg = {
-        .thrdname = "tts_insert_task",
-        .priority = THREAD_PRIO_6,
+        .thrdname = "corpus_insert_task",
+        .priority = THREAD_PRIO_0,
         .stackDepth = 2048
     };
-    TUYA_CALL_ERR_LOG(tal_thread_create_and_start(&tts_task_handle, NULL, NULL, app_tts_insert_task, NULL, &thread_cfg));
-    tkl_semaphore_create_init(&app_tts_insert_sem, 0, 1);
+    TUYA_CALL_ERR_LOG(tal_thread_create_and_start(&corpus_task_handle, NULL, NULL, app_corpus_insert_task, NULL, &thread_cfg));
 
     TAL_PR_NOTICE("ty_ai_toy_start success");
 
