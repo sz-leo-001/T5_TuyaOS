@@ -19,6 +19,7 @@ LOCAL_TUYA_SDK_INC += $(LOCAL_PATH)/src/base_cli/include
 LOCAL_TUYA_SDK_INC += $(LOCAL_PATH)/src/app_tuya_key/include
 LOCAL_TUYA_SDK_INC += $(LOCAL_PATH)/src/media/
 LOCAL_TUYA_SDK_INC += $(LOCAL_PATH)/src/
+LOCAL_TUYA_SDK_INC += $(LOCAL_PATH)/src/app_tuya_driver/include
 
 ifneq ($(APP_PACK_FLAG), 1)  
 LOCAL_TUYA_SDK_INC += $(LOCAL_PATH)/application_components

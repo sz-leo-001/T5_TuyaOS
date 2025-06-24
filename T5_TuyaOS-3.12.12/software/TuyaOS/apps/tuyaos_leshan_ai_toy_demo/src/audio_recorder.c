@@ -149,7 +149,10 @@ audio_recorder_t *audio_recorderer_create(audio_recorder_cfg_t *cfg)
     TUYA_CHECK_NULL_RETURN(cfg->output_cb, NULL);
 
     TUYA_CHECK_NULL_RETURN(recorder = tal_calloc(1, sizeof(audio_recorder_t)), NULL);
-
+    if (cfg->mode == AUDIO_RECODER_MODE_KEY_HOLD)
+    {
+        cfg->mode = AUDIO_RECODER_MODE_KEY_ONCE;
+    }
     recorder->mode           = cfg->mode;
     recorder->user_data      = cfg->user_data;
     recorder->output_cb      = cfg->output_cb;
@@ -221,7 +224,47 @@ VOID_T audio_wakeup_word_event(VOID *buf, UINT_T len, VOID *args)
     }
 }
 
-
+STATIC OPERATE_RET __ai_toy_wakeup_config_load(void)
+{
+    OPERATE_RET rt = OPRT_OK;
+    BYTE_T *value = NULL;
+    UINT_T len = 0;
+    cJSON *root = NULL;
+	audio_recorder->mode = AUDIO_RECODER_MODE_KEY_ONCE;
+    //---user defined region
+    if (audio_recorder)
+    {
+        //s_ai_toy->config.trigger_mode = TY_AI_TRIGGER_MODE_ONE_SHOT;
+        TUYA_CALL_ERR_RETURN(wd_user_param_read (&value, &len));
+        TAL_PR_DEBUG("read ai_toy wakeup config: %s", value);
+        root = ty_cJSON_Parse((CONST CHAR_T *)value);
+        wd_common_free_data(value);  
+        if (root == NULL) {
+            TAL_PR_ERR("parse ai_toy wakeup config fail");
+            return -1;
+        } 
+        cJSON *child = ty_cJSON_GetObjectItem(root, "wakeup");
+        if (child == NULL) {
+            TAL_PR_ERR("parse wakeup config fail");
+            // default wakeup mode
+            // save wakeup mode to kv
+            CHAR_T *value = ty_cJSON_Print(root);
+            rt = wd_user_param_write((CONST BYTE_T *)value, strlen(value));
+            ty_cJSON_FreeBuffer(value);
+            if (rt != OPRT_OK) {
+                TAL_PR_ERR("save wakeup mode to kv fail");
+                ty_cJSON_Delete(root);
+                return rt;
+            }
+        }
+        if (child->valueint <= 3 && child->valueint >= 1) {
+            //s_ai_toy->config.trigger_mode = child->valueint;
+			audio_recorder->mode = child->valueint;         
+        }
+        ty_cJSON_Delete(root);                    
+    }
+    return OPRT_OK;
+}
 
 int audio_recorder_init(audio_recorder_cfg_t *cfg)
 {
@@ -258,7 +301,8 @@ int audio_recorder_init(audio_recorder_cfg_t *cfg)
     TUYA_CALL_ERR_GOTO(ty_vad_app_init(&vad_config), __failed);
 
     tkl_asr_init(audio_wakeup_word_event, audio_recorder);
-
+    __ai_toy_wakeup_config_load();
+    tal_system_sleep(10);
     // init recorder key mode
     if (AUDIO_RECODER_MODE_KEY_HOLD == audio_recorder->mode) {
         audio_recorder->vad_mode = AUDIO_RECODER_VAD_MANIAL;

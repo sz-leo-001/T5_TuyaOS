@@ -65,7 +65,7 @@ extern "C" {
 #define TY_AI_TOY_CFG_DEFAULT { \
     .audio_trigger_pin = TUYA_GPIO_NUM_12, \
     .spk_en_pin = TUYA_GPIO_NUM_27, \
-    .led_pin = TUYA_GPIO_NUM_1, \
+    .led_pin = TUYA_GPIO_NUM_8, \
     .trigger_mode = TY_AI_TRIGGER_MODE_ONE_SHOT, \
 }
 

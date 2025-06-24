@@ -38,13 +38,14 @@
 #include "tuya_ai_battery.h"
 #include "app_key.h"
 #include "app_touch.h"
+
 /***********************************************************
 ************************macro define************************
 ***********************************************************/
 
 //#define PID         "e3jrgtmuqsljru1t"      // TUYA T5AI-EVB xiaozhi box
- #define PID         "zbwbmdyemfa4ipkw"      // AI-Chat Multi-Mode PID
-// #define PID             "yr4ybissxrezmu2u"      // AI-Chat Demo PID
+ //#define PID         "zbwbmdyemfa4ipkw"      // AI-Chat Multi-Mode PID
+ #define PID             "yr4ybissxrezmu2u"      // AI-Chat Demo PID
 
 // #define UUID        "your uuid"
 // #define AUTHKEY     "your authkey"
@@ -215,6 +216,7 @@ STATIC OPERATE_RET __soc_dev_reset_cb(VOID *data)
     return OPRT_OK;
 }
 
+
 /**
  * @brief mf uart init
  *
@@ -235,7 +237,7 @@ VOID mf_uart_init_callback(UINT_T baud, UINT_T bufsz)
 
     tal_uart_init(TUYA_UART_NUM_0, &cfg);
 
-    return;
+    return;    
 }
 
 /**
@@ -380,10 +382,11 @@ OPERATE_RET __soc_device_init(VOID_T)
     // TODO: OEM firmware: need recovery para form json config
     TY_AI_TOY_CFG_T ai_toy_cfg  = TY_AI_TOY_CFG_DEFAULT;
 
-#if defined(T5AI_BOARD_EVB) && T5AI_BOARD_EVB == 1    
-    ty_ai_toy_mf_test_init(&ai_toy_cfg);
-    TAL_PR_NOTICE("ty_ai_toy_mf_test_init");
-#endif
+//#if defined(T5AI_BOARD_EVB) && T5AI_BOARD_EVB == 1   
+    //wd_mf_test_close_if_write(TRUE); 
+    ty_ai_toy_mf_test_init(&ai_toy_cfg);//tuya production test, please do not modify
+    //TAL_PR_NOTICE("ty_ai_toy_mf_test_init");
+//#endif
 
 #if (defined(ENABLE_PRODUCT_AUTOTEST) && (ENABLE_PRODUCT_AUTOTEST == 1))
     if (prodtest_ssid_scan(500)) {
@@ -466,9 +469,9 @@ STATIC VOID_T user_main(VOID_T)
     TAL_PR_DEBUG("device_init in");
     TUYA_CALL_ERR_LOG(__soc_device_init());
     app_touch_init();
-#if defined(T5AI_BOARD_EVB) && T5AI_BOARD_EVB == 1
-    //TUYA_CALL_ERR_LOG(tuya_ai_toy_battery_init());
-#endif
+//#if defined(T5AI_BOARD_EVB) && T5AI_BOARD_EVB == 1
+    TUYA_CALL_ERR_LOG(tuya_ai_toy_battery_init());
+//#endif
 
 #if defined(ENABLE_TUYA_CAMERA) && ENABLE_TUYA_CAMERA == 1
     tuya_ai_camera_init();
@@ -493,7 +496,7 @@ STATIC VOID_T tuya_app_thread(VOID_T *arg)
     TUYA_LwIP_Init();
 #endif
 
-    reset_netconfig_init();
+    reset_netconfig_init();//do net config reset by switching power key 3 times
 
     user_main();
 

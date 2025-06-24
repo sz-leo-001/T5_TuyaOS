@@ -11,7 +11,7 @@
 #define LLM_IDLE_TIMEOUT                (30 * 1000)
 #define LLM_ASR_TIMEOUT                 (10 * 1000)
 #define LLM_TTS_TIMEOUT                 (10 * 1000)
-#define LLM_ASR_TIMEOUT                 (15 * 1000)
+//#define LLM_ASR_TIMEOUT                 (15 * 1000)
 
 
 STATIC VOID ai_proc_asr_timeout(TIMER_ID timer_id, VOID_T *arg)
@@ -53,11 +53,7 @@ int ty_ai_proc_event_send(ty_ai_proc_t *llm, int event, uint8_t *data, uint16_t 
     msg.event = event;
 
     if (!ty_ai_chat_is_online()) {
-        if (!tuya_speaker_service_tone_is_playing())
-        {
-            //ty_ai_toy_alert(TOY_ALERT_TYPE_NETWORK_DISCONNECT, TRUE);
-            ty_ai_toy_alert(6, TRUE);
-        }	
+
         TAL_PR_DEBUG("ai is not online");
         return OPRT_NETWORK_ERROR;
     }
@@ -137,6 +133,8 @@ static int ai_proc_event_cb(TUYA_SPEAKER_SERVICE_EVENT_INFO_S *info, VOID *user_
         llm->output_cb(&msg, llm->user_data);
         TAL_PR_DEBUG("emotion %s", info->data);
     } else if (info->event == AI_CHAT_EVENT_CHAT_BREAK) {
+        tal_sw_timer_stop(llm->asr_timer);
+        tal_sw_timer_stop(llm->tts_timer);
         msg.event = AI_PROC_CHAT_BREAK;
         llm->output_cb(&msg, llm->user_data);
         TAL_PR_DEBUG("AI_CHAT_EVENT_CHAT_BREAK");
@@ -197,7 +195,8 @@ static int ai_proc_audio_process(ty_ai_proc_t *llm,  ai_proc_msg_t *msg)
     }
 
     if ((llm->status & AI_PROC_AUDIO) && msg->data && msg->datalen) {
-        //TUYA_CALL_ERR_RETURN(tuya_ai_chat_proto_upload_data(AI_STREAM_ING, msg->data, msg->datalen));
+        TUYA_CALL_ERR_RETURN(tuya_ai_chat_proto_upload_data(AI_STREAM_ING, msg->data, msg->datalen));
+        #if 0
         rt = tuya_ai_chat_proto_upload_data(AI_STREAM_ING, msg->data, msg->datalen);
         if (rt != OPRT_OK)
         {
@@ -209,6 +208,7 @@ static int ai_proc_audio_process(ty_ai_proc_t *llm,  ai_proc_msg_t *msg)
             }            
             return (rt);     
         }
+            #endif
     }
 
 
@@ -310,6 +310,7 @@ STATIC VOID ty_ai_proc_task(void* arg)
             TAL_PR_NOTICE("AI_PROC_INTERRUPT_EVENT, %d", llm->status);
             llm->status = 0;
             tal_sw_timer_stop(llm->asr_timer);
+            tal_sw_timer_stop(llm->tts_timer);
             tuya_ai_chat_proto_interrupt();
             break;
         }

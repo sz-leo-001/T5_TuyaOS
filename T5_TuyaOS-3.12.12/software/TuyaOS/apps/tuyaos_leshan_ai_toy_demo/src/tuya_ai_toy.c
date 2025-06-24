@@ -145,6 +145,7 @@ OPERATE_RET _event_play_status_cb(TUYA_PLAYER_EVENT_INFO_S *event, VOID *user_da
     TAL_PR_DEBUG("player event: %d, url: %s, last_url: %s", event->event, event->url, last_play_url);
     if (event->event == TUYA_PLAYER_EVENT_FINISHED ||
         event->event == TUYA_PLAYER_EVENT_STOPPED) {
+        tuya_ai_display_msg("neutral",strlen("neutral"),TY_DISPLAY_TP_EMOJI);//added by wqx    
         if (strstr(event->url, AI_TOY_ALERT_PLAY_ID) != NULL) {
             TAL_PR_DEBUG("alert player stop event");
             return 0;
@@ -309,7 +310,7 @@ STATIC VOID ai_toy_key_process(UINT_T port, PUSH_KEY_TYPE_E type, INT_T cnt)
         CHAR_T buf[32] = {0};
         snprintf(buf, sizeof(buf), "{\"wakeup\": %d}", mode);
         int ret = wd_user_param_write((CONST BYTE_T *)buf, strlen(buf));
-        TAL_PR_DEBUG("wakeup mode param write = %d",ret);		
+        //TAL_PR_DEBUG("wakeup mode param write = %d",ret);		
     } break;
 
     case LONG_KEY: {
@@ -334,6 +335,13 @@ void ai_toy_audio_recoder_cb(audio_recorder_msg_t *msg, void *user_data)
 {
     int rt = 0;
     TY_AI_TOY_T *ai_toy = (TY_AI_TOY_T *)user_data;
+
+    if (!ty_ai_chat_is_online()) {
+        if (!tuya_speaker_service_tone_is_playing())
+        {
+            ty_ai_toy_alert(TOY_ALERT_TYPE_NETWORK_DISCONNECT, TRUE);
+        }	
+    }
 
     switch (msg->state) {
 
@@ -405,7 +413,7 @@ void ai_toy_audio_recoder_cb(audio_recorder_msg_t *msg, void *user_data)
         }
         if (OPRT_OK != ty_ai_proc_event_send(ai_toy->llm, AI_PROC_AUDIO_EVENT, msg->data, msg->datalen)) {
             ai_toy_state_update(ai_toy,  AI_TOY_IDLE);
-            ty_ai_toy_alert(TOY_ALERT_TYPE_NETWORK_DISCONNECT, TRUE);
+            //ty_ai_toy_alert(TOY_ALERT_TYPE_NETWORK_DISCONNECT, TRUE);
             ai_toy_led_off();
         }
         break;
@@ -657,8 +665,8 @@ STATIC INT_T _event_session_new(VOID_T *data)
     TAL_PR_NOTICE("connected to server");
     ty_ai_toy_alert(TOY_ALERT_TYPE_NETWORK_CONNECTED, TRUE);
     tuya_ai_display_msg(NULL, 0, TY_DISPLAY_TP_STAT_ONLINE);
-        tuya_ai_toy_battery_uninit();
-        tuya_ai_toy_battery_init();
+    //tuya_ai_toy_battery_uninit();
+    //tuya_ai_toy_battery_init();
 
     return 0;
 }
@@ -703,48 +711,6 @@ STATIC OPERATE_RET __ai_toy_config_load(TY_AI_TOY_T *ai_toy)
     return OPRT_OK;
 }
 
-STATIC OPERATE_RET __ai_toy_wakeup_config_load(TY_AI_TOY_T *s_ai_toy)
-{
-    OPERATE_RET rt = OPRT_OK;
-    BYTE_T *value = NULL;
-    UINT_T len = 0;
-    cJSON *root = NULL;
-	audio_recorder_mode_t mode = AUDIO_RECODER_MODE_KEY_ONCE;
-    //---user defined region
-    if (s_ai_toy)
-    {
-        //s_ai_toy->config.trigger_mode = TY_AI_TRIGGER_MODE_ONE_SHOT;
-        TUYA_CALL_ERR_RETURN(wd_user_param_read (&value, &len));
-        TAL_PR_DEBUG("read ai_toy wakeup config: %s", value);
-        root = ty_cJSON_Parse((CONST CHAR_T *)value);
-        wd_common_free_data(value);  
-        if (root == NULL) {
-            TAL_PR_ERR("parse ai_toy wakeup config fail");
-            return -1;
-        } 
-        cJSON *child = ty_cJSON_GetObjectItem(root, "wakeup");
-        if (child == NULL) {
-            TAL_PR_ERR("parse wakeup config fail");
-            // default wakeup mode
-            // save wakeup mode to kv
-            CHAR_T *value = ty_cJSON_Print(root);
-            rt = wd_user_param_write((CONST BYTE_T *)value, strlen(value));
-            ty_cJSON_FreeBuffer(value);
-            if (rt != OPRT_OK) {
-                TAL_PR_ERR("save wakeup mode to kv fail");
-                ty_cJSON_Delete(root);
-                return rt;
-            }
-        }
-        if (child->valueint <= 3 && child->valueint >= 1) {
-            //s_ai_toy->config.trigger_mode = child->valueint;
-			mode = child->valueint;
-			audio_recorder_mode_set(mode);
-        }
-        ty_cJSON_Delete(root);                    
-    }
-    return OPRT_OK;
-}
 
 STATIC OPERATE_RET _report_sysinfo(VOID)
 {
@@ -1115,11 +1081,11 @@ OPERATE_RET ty_ai_toy_init(TY_AI_TOY_CFG_T *cfg)
     tal_wifi_lp_disable();
     TUYA_CALL_ERR_GOTO(ty_ai_toy_create(&s_ai_toy), __error);
     TUYA_CALL_ERR_GOTO(ty_ai_toy_hardware_init(s_ai_toy, cfg), __error);
-    TAL_PR_NOTICE("ai_toy_init: wakeup mode restore");
-    __ai_toy_wakeup_config_load(s_ai_toy);
+
     // start ai toy
     TUYA_CALL_ERR_LOG(ty_ai_toy_start(s_ai_toy));
-
+    //TAL_PR_NOTICE("ai_toy_init: wakeup mode restore");
+    //__ai_toy_wakeup_config_load();
     return OPRT_OK;
 
 __error:

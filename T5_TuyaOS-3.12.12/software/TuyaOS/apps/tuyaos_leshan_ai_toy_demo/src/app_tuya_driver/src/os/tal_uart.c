@@ -30,6 +30,20 @@ struct single_mutext_list {
     SLIST_HEAD head;
 };
 
+char gc_uart0_sendbuff[UART0_SENDBUFFLEN];
+
+void my_printf(char *fmt,...)
+{
+
+    memset(gc_uart0_sendbuff,0,UART0_SENDBUFFLEN);
+    va_list ap;
+    va_start(ap,fmt);
+    vsprintf(gc_uart0_sendbuff,fmt,ap);
+    va_end(ap);
+    //TAL_PR_NOTICE("hahaha%s",gc_uart0_sendbuff);
+    tal_uart_write(TUYA_UART_NUM_0,gc_uart0_sendbuff,strlen(gc_uart0_sendbuff));
+}
+
 struct single_mutext_list g_uart_list;
 
 typedef void (*UART_ISR_CALL_BACK)(void *);

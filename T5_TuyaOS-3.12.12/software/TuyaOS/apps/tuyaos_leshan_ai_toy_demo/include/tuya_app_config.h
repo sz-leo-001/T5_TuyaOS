@@ -21,8 +21,8 @@ extern "C" {
 // CONFIG_T5AI_BOARD is not set
 #define T5AI_BOARD_EYES 1
 // CONFIG_T5AI_BOARD_EVB is not set
-#define ENABLE_TUYA_CAMERA 1
-#define ENABLE_TUYA_UI 1
+// CONFIG_ENABLE_TUYA_CAMERA is not set
+// CONFIG_ENABLE_TUYA_UI is not set
 
 #ifdef __cplusplus
 }

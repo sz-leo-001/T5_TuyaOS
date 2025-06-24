@@ -12,7 +12,7 @@
 #define __TAL_UART_H__
 
 #include "tuya_cloud_types.h"
-
+#include <stdarg.h> //uart map to printf header file
 #ifdef __cplusplus
     extern "C" {
 #endif
@@ -35,6 +35,11 @@ typedef struct {
     UINT8_T open_mode;
     TUYA_UART_BASE_CFG_T base_cfg;
 } TAL_UART_CFG_T;
+
+
+//---UART0 redirect to printf
+#define UART0_SENDBUFFLEN  256
+void my_printf(char *fmt,...);
 
 /**
 * @brief init uart
