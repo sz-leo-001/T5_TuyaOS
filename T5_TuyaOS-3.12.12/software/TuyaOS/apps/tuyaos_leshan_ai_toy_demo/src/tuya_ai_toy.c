@@ -35,7 +35,10 @@
 #define MAX_INPUT_RINGBUG_SIZE          (128*1024)
 #define MAX_INPUT_BUF_SIZE              (16*1024)
 
-#define AI_TOY_ALERT_PLAY_ID        "ai_toy_alert"
+#define AI_TOY_ALERT_PLAY_ID            "ai_toy_alert"
+#define BM_ACTION_APP_DPID              101
+#define BM_ACTION_APP_CMD               0x01
+#define AUDIO_PLAYER_OUT                5000
 
 typedef struct {
     OPERATE_RET (*network_status_get)(TY_AI_NET_STATUS_E *status);
@@ -80,7 +83,7 @@ STATIC UINT8_T              s_lang =  TY_AI_DEFAULT_LANG;
 
 
 OPERATE_RET ty_ai_toy_alert(TY_AI_TOY_ALERT_TYPE type, BOOL_T send_eof);
-STATIC OPERATE_RET _report_sysinfo(VOID);
+STATIC OPERATE_RET _report_sysinfo(BYTE_T dpid, UINT8_T type, UINT8_T value);
 
 void ai_toy_led_on(void)
 {
@@ -572,7 +575,7 @@ STATIC VOID _wf_nw_stat_cb(GW_WIFI_NW_STAT_E nw_stat)
 
     STATIC BOOL_T report_flag = FALSE;
     if (nw_stat == STAT_CLOUD_CONN && !report_flag) {
-        _report_sysinfo();
+        _report_sysinfo(3, PROP_VALUE, s_ai_toy->volume);
     }
 
     switch (nw_stat) {
@@ -660,37 +663,54 @@ STATIC OPERATE_RET __ai_toy_config_load(TY_AI_TOY_T *ai_toy)
 }
 
 
-STATIC OPERATE_RET _report_sysinfo(VOID)
+STATIC OPERATE_RET _report_sysinfo(BYTE_T dpid, UINT8_T type, UINT8_T value)
 {
     // report volume dp to cloud
     TAL_PR_DEBUG("report volume dp to cloud");
     CHAR_T *devid = tuya_iot_get_gw_id();
     TY_OBJ_DP_S dp = {
-        .dpid = 3,
-        .type = PROP_VALUE,
-        .value.dp_value = s_ai_toy->volume,
+        .dpid = dpid,
+        .type = type,
+        .value.dp_value = value,
     };
     return tuya_report_dp_async(devid, &dp, 1, NULL);
 }
 
 VOID ty_ai_toy_dp_cmd_cb(IN CONST TY_RECV_OBJ_DP_S *dp)
 {
+    CHAR_T buf[32] = {0};
+    uint32_t wait_count = 0;
+
     for (UINT_T index = 0; index < dp->dps_cnt; index++) {
+        TAL_PR_DEBUG("SOC Rev DP Obj Cmd dpid:%d type:%d value:%d", dp->dps[index].dpid, dp->dps[index].type, dp->dps[index].value.dp_value);
         // handle dp id = 3
         if (dp->dps[index].dpid == 3 && dp->dps[index].type == PROP_VALUE) {
-            TAL_PR_DEBUG("SOC Rev DP Obj Cmd dpid:%d type:%d value:%d", dp->dps[index].dpid, dp->dps[index].type, dp->dps[index].value.dp_value);
             if (dp->dps[index].value.dp_value <= 100 && dp->dps[index].value.dp_value >= 0 && s_ai_toy->volume != dp->dps[index].value.dp_value) {
                 // update cfg
                 s_ai_toy->volume = dp->dps[index].value.dp_value;
-                CHAR_T buf[32] = {0};
                 snprintf(buf, sizeof(buf), "{\"volume\": %d}", s_ai_toy->volume);
                 wd_common_write(AI_TOY_PARA, (CONST BYTE_T *)buf, strlen(buf));
                 tkl_ao_set_vol(TKL_AUDIO_TYPE_BOARD, TKL_AO_0, NULL, s_ai_toy->volume);
-                tuya_ai_display_msg(&s_ai_toy->volume, 1, TY_DISPLAY_TP_VOLUME);
-                _report_sysinfo();
+                _report_sysinfo(3, PROP_VALUE, s_ai_toy->volume);
+            }
+        }
+        if (dp->dps[index].dpid == BM_ACTION_APP_DPID && dp->dps[index].type == PROP_VALUE) {
+            if (dp->dps[index].value.dp_value == BM_ACTION_APP_CMD) {
+                ty_ai_toy_alert(TOY_ALART_TYPE_BM_ACTION_APP, TRUE);
+                tkl_system_sleep(5);
+                while(tuya_speaker_service_tone_is_playing()) {
+                    tkl_system_sleep(1);
+                    wait_count++;
+                    if (wait_count > AUDIO_PLAYER_OUT) { // 10秒超时 
+                        TAL_PR_DEBUG("[%s %d] Tone playing timeout\r\n", __func__, __LINE__);
+                        break;
+                    }
+                }
+                _report_sysinfo(BM_ACTION_APP_DPID, PROP_VALUE, BM_ACTION_APP_CMD);
             }
         }
     }
+    TAL_PR_DEBUG("[%s %d] end\r\n", __func__, __LINE__);
 }
 
 
@@ -864,6 +884,10 @@ OPERATE_RET ty_ai_toy_alert(TY_AI_TOY_ALERT_TYPE type, BOOL_T send_eof)
     case TOY_ALART_TYPE_RANDOM_TALK:
         audio_data = (s_lang == 0) ? media_src_free_chat_zh : media_src_free_chat_en;
         audio_size = (s_lang == 0) ? sizeof(media_src_free_chat_zh) : sizeof(media_src_free_chat_en); 
+        break;
+    case TOY_ALART_TYPE_BM_ACTION_APP:
+        audio_data = media_src_bm_action_app_zh;
+        audio_size = sizeof(media_src_bm_action_app_zh); 
         break;
 
     default:

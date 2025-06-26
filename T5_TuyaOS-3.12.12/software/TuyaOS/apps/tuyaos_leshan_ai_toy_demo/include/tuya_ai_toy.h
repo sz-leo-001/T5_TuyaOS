@@ -47,6 +47,7 @@ typedef enum {
     TOY_ALART_TYPE_KEY_TALK,             /* 按键对话 */
     TOY_ALART_TYPE_WAKEUP_TALK,          /* 唤醒对话 */
     TOY_ALART_TYPE_RANDOM_TALK,          /* 任意对话 */
+    TOY_ALART_TYPE_BM_ACTION_APP,
     TOY_ALERT_TYPE_MAX,
 } TY_AI_TOY_ALERT_TYPE;
 

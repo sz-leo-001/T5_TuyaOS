@@ -4,6 +4,7 @@
 #include "tuya_cloud_types.h"
 
 extern CONST CHAR_T media_src_ai_zh[4257];
+extern CONST CHAR_T media_src_bm_action_app_zh[20469];
 extern CONST CHAR_T media_src_free_chat_zh[10413];
 extern CONST CHAR_T media_src_key_dialogue_zh[8253];
 extern CONST CHAR_T media_src_long_press_dialogue_zh[8901];
