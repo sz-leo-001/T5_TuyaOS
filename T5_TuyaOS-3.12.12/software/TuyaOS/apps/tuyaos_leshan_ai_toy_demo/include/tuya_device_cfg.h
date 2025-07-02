@@ -38,8 +38,8 @@ extern "C" {
  * @brief Firmware info
  *
  */
-// #define GFW_FIRMWARE_KEY "keyemx4vfwsx58ud"
-#define GFW_FIRMWARE_KEY "keyfqaeurftaekfg"
+#define GFW_FIRMWARE_KEY_TY "keytpvfk44w5qh7q"
+#define GFW_FIRMWARE_KEY "keyu7c8py4qkv5pk"
 
 #if defined(T5AI_BOARD) && T5AI_BOARD == 1
 #define LCD_DEV_NAME     "ili9488"

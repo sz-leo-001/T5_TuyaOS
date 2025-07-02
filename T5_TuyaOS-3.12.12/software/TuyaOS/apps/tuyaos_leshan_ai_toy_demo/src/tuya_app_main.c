@@ -39,6 +39,7 @@
 #include "app_key.h"
 #include "app_touch.h"
 
+#include "bm_os_ota.h"
 /***********************************************************
 ************************macro define************************
 ***********************************************************/
@@ -70,25 +71,6 @@ STATIC THREAD_HANDLE ty_app_thread = NULL;
 /***********************************************************
 ***********************function define**********************
 ***********************************************************/
-
-/**
- * @brief SOC device upgrade entry
- *
- * @param[in] fw: firmware info
- *
- * @return OPRT_OK on success. Others on error, please refer to "tuya_error_code.h".
- */
-STATIC OPERATE_RET __soc_dev_rev_upgrade_info_cb(IN CONST FW_UG_S *fw)
-{
-    TAL_PR_DEBUG("SOC Rev Upgrade Info");
-    TAL_PR_DEBUG("fw->tp:%d", fw->tp);
-    TAL_PR_DEBUG("fw->fw_url:%s", fw->fw_url);
-    TAL_PR_DEBUG("fw->fw_hmac:%s", fw->fw_hmac);
-    TAL_PR_DEBUG("fw->sw_ver:%s", fw->sw_ver);
-    TAL_PR_DEBUG("fw->file_size:%u", fw->file_size);
-
-    return OPRT_OK;
-}
 
 /**
  * @brief SOC device cloud state change callback
@@ -405,15 +387,18 @@ OPERATE_RET __soc_device_init(VOID_T)
     /* Initialize TuyaOS product information */
     TY_IOT_CBS_S iot_cbs = {0};
     iot_cbs.gw_status_cb    = __soc_dev_status_changed_cb;
-    iot_cbs.gw_ug_cb        = __soc_dev_rev_upgrade_info_cb;
     iot_cbs.gw_reset_cb     = __soc_dev_reset_inform_cb;
     iot_cbs.dev_obj_dp_cb   = __soc_dev_obj_dp_cmd_cb;
     iot_cbs.dev_raw_dp_cb   = __soc_dev_raw_dp_cmd_cb;
     iot_cbs.dev_dp_query_cb = __soc_dev_dp_query_cb;
 
+    iot_cbs.pre_gw_ug_cb = bm_pre_gw_ug_cb;
+    iot_cbs.gw_ug_cb = bm_dev_rev_attatch_upgrade_info_cb;
+
 #ifdef ENABLE_WIFI_SERVICE
 #ifdef PID
-    TUYA_CALL_ERR_RETURN(tuya_iot_wf_soc_dev_init(GWCM_OLD, WF_START_AP_FIRST, &iot_cbs, PID, USER_SW_VER));
+    TUYA_CALL_ERR_RETURN(tuya_iot_wf_dev_init(GWCM_OLD, WF_START_AP_FIRST, &iot_cbs, GFW_FIRMWARE_KEY_TY, PID, USER_SW_VER, DEV_NM_ATH_SNGL,\
+                                       attach_arr, CNTSOF(attach_arr)));
 #else
     tuya_iot_oem_set(TRUE);
     TUYA_CALL_ERR_RETURN(tuya_iot_wf_soc_dev_init_param(GWCM_OLD, WF_START_AP_FIRST, &iot_cbs, GFW_FIRMWARE_KEY, GFW_FIRMWARE_KEY, USER_SW_VER));
