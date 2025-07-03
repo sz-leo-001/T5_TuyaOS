@@ -47,14 +47,21 @@ extern "C" {
 #define LCD_HEIGHT       480
 #define LCD_ROTATION     TKL_DISP_ROTATION_0
 #define LCD_FPS          10
-
+#if 0
 #define TY_AI_TOY_CFG_DEFAULT { \
     .audio_trigger_pin = TUYA_GPIO_NUM_12, \
     .spk_en_pin = TUYA_GPIO_NUM_28, \
     .led_pin = TUYA_GPIO_NUM_1, \
     .trigger_mode = TY_AI_TRIGGER_MODE_HOLD, \
 }
-
+#else
+#define TY_AI_TOY_CFG_DEFAULT { \
+    .audio_trigger_pin = TUYA_GPIO_NUM_23, \
+    .spk_en_pin = TUYA_GPIO_NUM_27, \
+    .led_pin = TUYA_GPIO_NUM_8, \
+    .trigger_mode = TY_AI_TRIGGER_MODE_HOLD, \
+}
+#endif
 #elif  defined(T5AI_BOARD_EYES) && T5AI_BOARD_EYES == 1
 #define LCD_DEV_NAME     "gc9a01"
 #define LCD_WIDTH        240
