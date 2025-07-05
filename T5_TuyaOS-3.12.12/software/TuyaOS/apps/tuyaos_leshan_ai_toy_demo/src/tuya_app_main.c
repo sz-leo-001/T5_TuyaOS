@@ -40,6 +40,7 @@
 #include "app_touch.h"
 
 #include "bm_os_ota.h"
+#include "bm_app_imu.h"
 /***********************************************************
 ************************macro define************************
 ***********************************************************/
@@ -454,6 +455,7 @@ STATIC VOID_T user_main(VOID_T)
     TAL_PR_DEBUG("device_init in");
     TUYA_CALL_ERR_LOG(__soc_device_init());
     app_touch_init();
+    //TUYA_CALL_ERR_LOG(bm_app_imu_init());
 //#if defined(T5AI_BOARD_EVB) && T5AI_BOARD_EVB == 1
     TUYA_CALL_ERR_LOG(tuya_ai_toy_battery_init());
 //#endif
