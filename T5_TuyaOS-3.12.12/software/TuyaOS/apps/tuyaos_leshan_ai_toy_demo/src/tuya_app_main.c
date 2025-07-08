@@ -41,11 +41,14 @@
 
 #include "bm_os_ota.h"
 #include "bm_app_imu.h"
+#include "bm_app_voice.h"
 /***********************************************************
 ************************macro define************************
 ***********************************************************/
 
-#define PID                             "7ybwkhuhcrigju0b"
+//#define PID                             "7ybwkhuhcrigju0b"
+#define PID                             "zbwbmdyemfa4ipkw"      // AI-Chat Multi-Mode PID
+
 #define BM_WDOG_WDI_GPIO                TUYA_GPIO_NUM_26
 #define BM_WDOG_TIMEOUT                 1100
 #define BM_WDOG_HL_INTERVAL             1
@@ -221,6 +224,20 @@ VOID mf_uart_init_callback(UINT_T baud, UINT_T bufsz)
 
     return;    
 }
+void my_uart0_init(void)
+{
+    TAL_UART_CFG_T cfg;
+    memset(&cfg, 0, sizeof(TAL_UART_CFG_T));
+    cfg.base_cfg.baudrate = 115200;
+    cfg.base_cfg.databits = TUYA_UART_DATA_LEN_8BIT;
+    cfg.base_cfg.parity = TUYA_UART_PARITY_TYPE_NONE;
+    cfg.base_cfg.stopbits = TUYA_UART_STOP_LEN_1BIT;
+    cfg.rx_buffer_size = 1024;
+
+    tal_uart_init(TUYA_UART_NUM_0, &cfg);
+
+    return;    
+}
 
 /**
  * @brief mf uart free
@@ -361,6 +378,7 @@ OPERATE_RET __soc_device_init(VOID_T)
     TAL_PR_NOTICE("mf_init successfully");
 #endif
 
+
     // TODO: OEM firmware: need recovery para form json config
     TY_AI_TOY_CFG_T ai_toy_cfg  = TY_AI_TOY_CFG_DEFAULT;
 
@@ -420,6 +438,19 @@ OPERATE_RET __soc_device_init(VOID_T)
     return 0;
 }
 
+STATIC VOID_T bm_dev_init()
+{
+    OPERATE_RET rt = OPRT_OK;
+    TUYA_GPIO_BASE_CFG_T bm_rk_t5_cfg = {
+        .mode = TUYA_GPIO_PUSH_PULL,
+        .direct = TUYA_GPIO_OUTPUT,
+        .level = TUYA_GPIO_LEVEL_NONE
+    };
+    TUYA_CALL_ERR_LOG(tkl_gpio_init(BM_APP_POWER_EN, &bm_rk_t5_cfg));
+    TUYA_CALL_ERR_LOG(tkl_gpio_init(BM_T5_CAMERA_EN, &bm_rk_t5_cfg));
+    TUYA_CALL_ERR_LOG(tkl_gpio_init(BM_RK_POWER_EN, &bm_rk_t5_cfg));
+}
+
 STATIC VOID_T user_main(VOID_T)
 {
     OPERATE_RET rt = OPRT_OK;
@@ -462,6 +493,8 @@ STATIC VOID_T user_main(VOID_T)
 #if defined(ENABLE_TUYA_CAMERA) && ENABLE_TUYA_CAMERA == 1
     tuya_ai_camera_init();
 #endif
+    bm_dev_init();
+    //app_voice_init();
 
     return;
 }

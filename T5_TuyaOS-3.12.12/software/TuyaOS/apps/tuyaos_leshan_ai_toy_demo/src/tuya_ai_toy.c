@@ -767,9 +767,14 @@ OPERATE_RET ty_ai_toy_hardware_init(TY_AI_TOY_T *ai_toy, TY_AI_TOY_CFG_T *cfg)
 
 VOID_T tuya_ai_camera_init(VOID_T)
 {
+    OPERATE_RET rt = OPRT_OK;
+    TUYA_CALL_ERR_LOG(tkl_gpio_write(BM_APP_POWER_EN, TUYA_GPIO_LEVEL_HIGH));
+    TUYA_CALL_ERR_LOG(tkl_gpio_write(BM_RK_POWER_EN, TUYA_GPIO_LEVEL_LOW));
+
     TKL_VENC_CONFIG_T h264_config;
+    TAL_PR_NOTICE("[%s-leo]--------------------",__func__);
     // DVP:0, UVC:1
-    h264_config.enable_h264_pipeline = 0; // dvp
+    h264_config.enable_h264_pipeline = 1; // dvp
     h264_config.put_cb = ai_toy_h264_cb;
     tkl_venc_init(0, &h264_config, 0);
 
@@ -779,22 +784,17 @@ VOID_T tuya_ai_camera_init(VOID_T)
     TKL_VI_EXT_CONFIG_T ext_conf;
 
     ext_conf.type = TKL_VI_EXT_CONF_CAMERA;
-    ext_conf.camera.camera_type = TKL_VI_CAMERA_TYPE_DVP;
+    ext_conf.camera.camera_type = TKL_VI_CAMERA_TYPE_UVC;
     ext_conf.camera.fmt = TKL_CODEC_VIDEO_MJPEG;
-
-    ext_conf.camera.power_pin = TUYA_GPIO_NUM_51;
+    ext_conf.camera.power_pin = BM_T5_CAMERA_EN;
     ext_conf.camera.active_level = TUYA_GPIO_LEVEL_HIGH;
-    ext_conf.camera.i2c.clk = TUYA_GPIO_NUM_13;
-    ext_conf.camera.i2c.sda = TUYA_GPIO_NUM_15;
 
-    vi_config.isp.width = 480;
+    vi_config.isp.width = 640;
     vi_config.isp.height = 480;
-    vi_config.isp.fps = 10;
-
+    vi_config.isp.fps = 15;
     vi_config.pdata = &ext_conf;
-
     tkl_vi_init(&vi_config, 0);
-    bk_printf("----- dvp end\r\n");
+    bk_printf("----- uvc end\r\n");
 }
 
 

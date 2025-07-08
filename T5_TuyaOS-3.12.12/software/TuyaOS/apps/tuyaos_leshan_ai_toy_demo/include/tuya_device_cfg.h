@@ -43,10 +43,14 @@ extern "C" {
 
 #if defined(T5AI_BOARD) && T5AI_BOARD == 1
 #define LCD_DEV_NAME     "ili9488"
-#define LCD_WIDTH        320
-#define LCD_HEIGHT       480
-#define LCD_ROTATION     TKL_DISP_ROTATION_0
-#define LCD_FPS          10
+#define LCD_WIDTH               320
+#define LCD_HEIGHT              480
+#define LCD_ROTATION            TKL_DISP_ROTATION_0
+#define LCD_FPS                 10
+#define BM_APP_POWER_EN         TUYA_GPIO_NUM_41
+#define BM_T5_CAMERA_EN         TUYA_GPIO_NUM_28
+#define BM_RK_POWER_EN          TUYA_GPIO_NUM_22
+
 #if 0
 #define TY_AI_TOY_CFG_DEFAULT { \
     .audio_trigger_pin = TUYA_GPIO_NUM_12, \
