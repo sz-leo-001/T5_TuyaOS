@@ -38,8 +38,10 @@ extern "C" {
  * @brief Firmware info
  *
  */
-#define GFW_FIRMWARE_KEY_TY "keytpvfk44w5qh7q"
-#define GFW_FIRMWARE_KEY "keyu7c8py4qkv5pk"
+#define GFW_FIRMWARE_KEY_TY         "keytpvfk44w5qh7q"
+#define GFW_FIRMWARE_KEY            "keyu7c8py4qkv5pk"
+
+#define BM_T5AI_BOARD               1
 
 #if defined(T5AI_BOARD) && T5AI_BOARD == 1
 #define LCD_DEV_NAME     "ili9488"
@@ -51,18 +53,18 @@ extern "C" {
 #define BM_T5_CAMERA_EN         TUYA_GPIO_NUM_28
 #define BM_RK_POWER_EN          TUYA_GPIO_NUM_22
 
-#if 0
-#define TY_AI_TOY_CFG_DEFAULT { \
-    .audio_trigger_pin = TUYA_GPIO_NUM_12, \
-    .spk_en_pin = TUYA_GPIO_NUM_28, \
-    .led_pin = TUYA_GPIO_NUM_1, \
-    .trigger_mode = TY_AI_TRIGGER_MODE_HOLD, \
-}
-#else
+#if defined(BM_T5AI_BOARD) && BM_T5AI_BOARD == 1
 #define TY_AI_TOY_CFG_DEFAULT { \
     .audio_trigger_pin = TUYA_GPIO_NUM_23, \
     .spk_en_pin = TUYA_GPIO_NUM_27, \
     .led_pin = TUYA_GPIO_NUM_8, \
+    .trigger_mode = TY_AI_TRIGGER_MODE_HOLD, \
+}
+#else
+#define TY_AI_TOY_CFG_DEFAULT { \
+    .audio_trigger_pin = TUYA_GPIO_NUM_12, \
+    .spk_en_pin = TUYA_GPIO_NUM_28, \
+    .led_pin = TUYA_GPIO_NUM_1, \
     .trigger_mode = TY_AI_TRIGGER_MODE_HOLD, \
 }
 #endif

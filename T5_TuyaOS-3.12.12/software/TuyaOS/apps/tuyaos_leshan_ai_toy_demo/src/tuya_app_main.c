@@ -495,6 +495,7 @@ STATIC VOID_T user_main(VOID_T)
 #endif
     bm_dev_init();
     //app_voice_init();
+    //bm_app_imu_init();
 
     return;
 }
