@@ -249,7 +249,7 @@ STATIC VOID ai_toy_key_process(UINT_T port, PUSH_KEY_TYPE_E type, INT_T cnt)
             //! 按键唤醒
             audio_recorder_start();
         } break;
-        case TRIPLE_CLICK_KEY: {
+        case DOUBLE_CLICK_KEY: {
             audio_recorder_mode_t mode = audio_recorder_mode_get();
             mode = (mode + 1) % AUDIO_RECODER_MODE_MAX;
     		if (mode == AUDIO_RECODER_MODE_KEY_HOLD)
@@ -275,7 +275,7 @@ STATIC VOID ai_toy_key_process(UINT_T port, PUSH_KEY_TYPE_E type, INT_T cnt)
                audio_recorder_key_vad_set(0);
             // }
         } break;
-        case DOUBLE_CLICK_KEY: {
+        case TRIPLE_CLICK_KEY: {
             tuya_iot_wf_gw_reset();
         } break;
     }
