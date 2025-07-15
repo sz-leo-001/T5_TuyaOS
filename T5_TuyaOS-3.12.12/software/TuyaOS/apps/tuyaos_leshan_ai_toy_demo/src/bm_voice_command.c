@@ -15,6 +15,9 @@
 #include "string.h"
 #include "bm_voice_command.h"
 
+static const uint8_t *bm_cmd_key[] = {"音量","声","摄像头","模式"};
+static const size_t bm_cmd_key_count = sizeof(bm_cmd_key) / sizeof(bm_cmd_key[0]);
+
 // 初始化字符串匹配器
 void bm_matcher_init(StringMatcher *matcher, CommandDefinition commands[], int command_count)
 
@@ -25,12 +28,30 @@ void bm_matcher_init(StringMatcher *matcher, CommandDefinition commands[], int c
     matcher->command_count = command_count;
 }
 
+BOOL_T bm_is_matcher(const uint8_t *data, uint16_t length)
+{
+    if (!data || length <= 0) return FALSE;
+
+    for (size_t i = 0; i < bm_cmd_key_count; i++) {
+        const uint8_t *keyword = bm_cmd_key[i];
+        size_t keyword_len = strlen((const char *)keyword);
+        
+        if (length >= keyword_len) {
+            const uint8_t *pos = memmem(data, length, keyword, keyword_len);
+            if (pos) {
+                return TRUE; // 找到匹配的关键字
+            }
+        }
+    }
+    return FALSE; // 未找到任何匹配
+}
+
 // 辅助函数：检查缓冲区中是否存在匹配的指令
 static CommandType check_commands_in_buffer(StringMatcher *matcher)
 {
     CommandDefinition *cmd = NULL;
     uint8_t *pos = NULL;
-    TAL_PR_DEBUG("[%s %d]+++++++++++++(%s,%d)",__func__, __LINE__, matcher->buffer,matcher->buffer_len);
+    //TAL_PR_DEBUG("[%s %d]+++++++++++++(%s,%d)",__func__, __LINE__, matcher->buffer,matcher->buffer_len);
     for (int i = 0; i < matcher->command_count; i++) {
         cmd = &matcher->commands[i];
         if (cmd->command == NULL) {

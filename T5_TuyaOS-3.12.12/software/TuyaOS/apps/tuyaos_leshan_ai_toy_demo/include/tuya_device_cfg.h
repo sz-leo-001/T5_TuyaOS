@@ -56,6 +56,14 @@ extern "C" {
 #define BM_WDOG_TIMEOUT         1000 * 1000
 #define BM_WDOG_HL_INTERVAL     1
 #define BM_WDOG_ENABLE          0
+#define BM_CMD_VOICE_UP         "增大音量"
+#define BM_CMD_VOICE_DOWN       "减小音量"
+#define BM_CMD_VOICE_MAX        "最大音量"
+#define BM_CMD_VOICE_MIN        "最小音量"
+#define BM_CMD_VOICE_MIDDLE     "中等音量"
+#define BM_CMD_OPEN_CAMERA      "开摄像头"
+#define BM_CMD_CLOSE_CAMERA     "闭摄像头"
+#define BM_CMD_SWITCH_MODE      "切换模式"
 
 #if defined(BM_T5AI_BOARD) && BM_T5AI_BOARD == 1
 #define TY_AI_TOY_CFG_DEFAULT { \

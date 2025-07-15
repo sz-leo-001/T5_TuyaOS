@@ -84,6 +84,7 @@ STATIC UINT8_T              s_lang =  TY_AI_DEFAULT_LANG;
 
 STATIC StringMatcher        bm_matcher;
 STATIC TIMER_ID bm_mode_timer_id = NULL;
+STATIC BOOL_T bm_matcher_flag = FALSE;
 
 STATIC TKL_VENC_CONFIG_T h264_config;
 
@@ -484,7 +485,7 @@ STATIC VOID bm_chat_mode()
     TAL_PR_DEBUG("[%s %d]+++++++++++++",__func__, __LINE__);
     rt = tal_sw_timer_create(__touch_timer_cb, NULL, &bm_mode_timer_id);
     if (rt == OPRT_OK)
-        tal_sw_timer_start(bm_mode_timer_id, 10 * 1000, TAL_TIMER_ONCE);
+        tal_sw_timer_start(bm_mode_timer_id, 6 * 1000, TAL_TIMER_ONCE);
 }
 STATIC VOID ai_toy_text_display(int type, UCHAR_T *data, INT_T len)
 {
@@ -526,7 +527,10 @@ static int ai_toy_proc_output_cb(ai_proc_msg_t *msg,  void *user_data)
 
     case AI_PROC_ASR_OK:
         ai_toy_led_on();
-        tuya_ai_display_msg(msg->data, msg->datalen, TY_DISPLAY_TP_HUMAN_CHAT);
+        if (bm_is_matcher(msg->data, msg->datalen))
+            bm_matcher_flag = TRUE;
+        else 
+            bm_matcher_flag = FALSE;
         break;
 
     case AI_PROC_ASR_EMPTY:
@@ -565,11 +569,12 @@ static int ai_toy_proc_output_cb(ai_proc_msg_t *msg,  void *user_data)
     //! 文本处理显示
     case AI_PROC_TEXT_START:
     case AI_PROC_TEXT_DATA:
-        if (bm_process_data(&bm_matcher, msg->data, msg->datalen) !=  CMD_NONE)
-            bm_matcher_reset(&bm_matcher);
+        if (bm_matcher_flag) {
+            if (bm_process_data(&bm_matcher, msg->data, msg->datalen) !=  CMD_NONE)
+                bm_matcher_reset(&bm_matcher);
+        }
         break;
     case AI_PROC_TEXT_STOP:
-        bm_matcher_reset(&bm_matcher);
         break;
 
     //! llm player control
@@ -1108,14 +1113,14 @@ OPERATE_RET ty_ai_toy_start(TY_AI_TOY_T *ai_toy)
 
     // 预定义指令列表
     static CommandDefinition commands[] = {
-        {(const uint8_t*)"增大音量", 12,  CMD_VOICE_UP,   bm_voice_up},
-        {(const uint8_t*)"减小音量",     12, CMD_VOICE_DOWN, bm_voice_down},
-        {(const uint8_t*)"最大音量", 12,  CMD_VOICE_MAX,   bm_voice_max},
-        {(const uint8_t*)"最小音量",     12,  CMD_VOICE_MIN, bm_voice_min},
-        {(const uint8_t*)"中等音量",     12, CMD_VOICE_MIDDLE, bm_voice_middle},
-        {(const uint8_t*)"开摄像头",     12, CMD_OPEN_CAMERA, tuya_ai_camera_init},
-        {(const uint8_t*)"闭摄像头",     12, CMD_CLOSE_CAMERA, tuya_ai_camera_uninit},
-        {(const uint8_t*)"切换模式",     12, CMD_CLOSE_CAMERA, bm_chat_mode}
+        {(const uint8_t*)BM_CMD_VOICE_UP, 12, CMD_VOICE_UP, bm_voice_up},
+        {(const uint8_t*)BM_CMD_VOICE_DOWN, 12, CMD_VOICE_DOWN, bm_voice_down},
+        {(const uint8_t*)BM_CMD_VOICE_MAX, 12, CMD_VOICE_MAX, bm_voice_max},
+        {(const uint8_t*)BM_CMD_VOICE_MIN, 12, CMD_VOICE_MIN, bm_voice_min},
+        {(const uint8_t*)BM_CMD_VOICE_MIDDLE, 12, CMD_VOICE_MIDDLE, bm_voice_middle},
+        {(const uint8_t*)BM_CMD_OPEN_CAMERA, 12, CMD_OPEN_CAMERA, tuya_ai_camera_init},
+        {(const uint8_t*)BM_CMD_CLOSE_CAMERA, 12, CMD_CLOSE_CAMERA, tuya_ai_camera_uninit},
+        {(const uint8_t*)BM_CMD_SWITCH_MODE, 12, CMD_SWITCH_MODE, bm_chat_mode}
     };
 
     bm_matcher_init(&bm_matcher, commands, sizeof(commands) / sizeof(commands[0]));

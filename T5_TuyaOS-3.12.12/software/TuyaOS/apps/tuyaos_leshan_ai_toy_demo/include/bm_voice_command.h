@@ -30,6 +30,7 @@ typedef enum {
     CMD_VOICE_MIDDLE,
     CMD_OPEN_CAMERA,
     CMD_CLOSE_CAMERA,
+    CMD_SWITCH_MODE,
     CMD_NONE  // 无匹配指令
 } CommandType;
 
@@ -55,6 +56,7 @@ typedef struct {
 void bm_matcher_init(StringMatcher *matcher, CommandDefinition commands[], int command_count);
 CommandType bm_process_data(StringMatcher *matcher, const uint8_t *data, uint16_t length);
 void bm_matcher_reset(StringMatcher *matcher);
+BOOL_T bm_is_matcher(const uint8_t *data, uint16_t length);
 
 #ifdef __cplusplus
 }
