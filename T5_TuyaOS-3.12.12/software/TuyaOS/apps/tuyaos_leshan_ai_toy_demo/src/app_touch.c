@@ -95,7 +95,6 @@ STATIC VOID_T app_touch_task(VOID_T *args)
                         //tal_sw_timer_stop(sw_timer_id);
                         PR_NOTICE("%s, app touch task thread: Touched", __func__);
                         tal_sw_timer_start(sw_timer_id, 5 * 1000, TAL_TIMER_ONCE);
-                        tuya_ai_display_msg("TOUCH", strlen("TOUCH"), TY_DISPLAY_TP_EMOJI);
                     }
                     else{
                         tal_sw_timer_stop(sw_timer_id);
@@ -126,8 +125,6 @@ STATIC VOID_T __touch_timer_cb(TIMER_ID timer_id, VOID_T *arg)
     PR_NOTICE("%s, app touch task thread: sw timer is up", __func__);
     //---stop touch eye show, switch back to "neutral" eye show
     touch_show_hold = 0;
-    tuya_ai_display_msg("NEUTRAL", strlen("NEUTRAL"), TY_DISPLAY_TP_EMOJI);
-
 }
 
 /**

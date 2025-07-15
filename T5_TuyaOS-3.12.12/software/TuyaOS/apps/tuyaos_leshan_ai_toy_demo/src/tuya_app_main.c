@@ -37,7 +37,6 @@
 #include "tuya_device_cfg.h"
 #include "tuya_ai_battery.h"
 #include "app_key.h"
-#include "app_touch.h"
 #include "tkl_semaphore.h"
 
 #include "bm_os_ota.h"
@@ -47,7 +46,7 @@
 ************************macro define************************
 ***********************************************************/
 
-#define PID                             "7ybwkhuhcrigju0b"
+#define PID                             "j4j5pkgbacwu7xva"
 //#define PID                             "zbwbmdyemfa4ipkw"      // AI-Chat Multi-Mode PID
 
 /***********************************************************
@@ -482,7 +481,6 @@ STATIC VOID_T user_main(VOID_T)
     /* Initialization device */
     TAL_PR_DEBUG("device_init in");
     TUYA_CALL_ERR_LOG(__soc_device_init());
-    app_touch_init();
     //TUYA_CALL_ERR_LOG(bm_app_imu_init());
 //#if defined(T5AI_BOARD_EVB) && T5AI_BOARD_EVB == 1
     TUYA_CALL_ERR_LOG(tuya_ai_toy_battery_init());

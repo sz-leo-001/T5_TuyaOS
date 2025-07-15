@@ -318,7 +318,7 @@ VOID *tuya_ai_display_malloc(UINT_T buf_len)
     return buff;
 }
 
-OPERATE_RET tuya_ai_display_msg(char *msg, int len, TY_DISPLAY_TYPE_E display_tp)
+/*OPERATE_RET tuya_ai_display_msg(char *msg, int len, TY_DISPLAY_TYPE_E display_tp)
 {
     struct ipc_msg_s send_msg = {0};
     char *p_msg_bak = NULL;
@@ -343,4 +343,4 @@ OPERATE_RET tuya_ai_display_msg(char *msg, int len, TY_DISPLAY_TYPE_E display_tp
     memcpy(&send_msg.buf[0], &disp_msg, sizeof(TY_DISPLAY_MSG_T));
 
     return tkl_lvgl_msg_sync((UINT8_T *)&send_msg, sizeof(send_msg)); 
-}
+}*/

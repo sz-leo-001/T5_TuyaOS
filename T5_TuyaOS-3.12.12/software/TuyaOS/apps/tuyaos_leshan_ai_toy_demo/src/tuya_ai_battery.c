@@ -252,7 +252,6 @@ static void __voltage_convert_task(void* arg)
         if (bc->is_charging_cb && bc->is_charging_cb() == TRUE) {
             if (!is_charging) {
                 is_charging = TRUE;
-                tuya_ai_display_msg(NULL, 0, TY_DISPLAY_TP_STAT_CHARGING);
                 tuya_ai_battery_force_upload();
             } 
             last_capacity = 0xff;
@@ -261,7 +260,6 @@ static void __voltage_convert_task(void* arg)
         } else {
             if (is_charging) {
                 is_charging = FALSE;
-                tuya_ai_display_msg(&last_capacity, 1, TY_DISPLAY_TP_STAT_BATTERY);
                 tuya_ai_battery_force_upload();
             }
         }
@@ -300,7 +298,6 @@ static void __voltage_convert_task(void* arg)
                     // 不相等再打印
                     if( cap != last_capacity) {
                         last_capacity = cap;
-                        tuya_ai_display_msg(&last_capacity, 1, TY_DISPLAY_TP_STAT_BATTERY);
                     }
 
                     PR_NOTICE("battery cap update: %u", last_capacity);

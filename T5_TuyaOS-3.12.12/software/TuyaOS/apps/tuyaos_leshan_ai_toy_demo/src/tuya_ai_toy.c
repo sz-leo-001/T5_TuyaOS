@@ -120,8 +120,6 @@ int ai_toy_state_update(TY_AI_TOY_T *toy, uint8_t state)
 
     TAL_PR_DEBUG("ai_toy stat change: %s -> %s", toy_state_str[toy->state], toy_state_str[state]);
     toy->state = state;
-    //! lcd update
-    tuya_ai_display_msg(&state, 1, TY_DISPLAY_TP_CHAT_STAT);
 
     if (AI_TOY_LISTEN == toy->state) {
         tal_sw_timer_start(toy->sleep_timer, TOY_SLEEP_TIMEOUT, TAL_TIMER_ONCE);
@@ -155,7 +153,6 @@ OPERATE_RET _event_play_status_cb(TUYA_PLAYER_EVENT_INFO_S *event, VOID *user_da
     TAL_PR_DEBUG("player event: %d, url: %s, last_url: %s", event->event, event->url, last_play_url);
     if (event->event == TUYA_PLAYER_EVENT_FINISHED ||
         event->event == TUYA_PLAYER_EVENT_STOPPED) {
-        tuya_ai_display_msg("neutral",strlen("neutral"),TY_DISPLAY_TP_EMOJI);//added by wqx    
         if (strstr(event->url, AI_TOY_ALERT_PLAY_ID) != NULL) {
             TAL_PR_DEBUG("alert player stop event");
             return 0;
@@ -247,7 +244,6 @@ STATIC VOID ai_toy_key_process(UINT_T port, PUSH_KEY_TYPE_E type, INT_T cnt)
     get_wf_gw_nw_status(&cur_nw_stat);
     if (cur_nw_stat == STAT_UNPROVISION_AP_STA_UNCFG) {
         ty_ai_toy_alert(TOY_ALERT_TYPE_NETWORK_CFG, TRUE);
-        tuya_ai_display_msg(NULL, 0, TY_DISPLAY_TP_STAT_NETCFG);
         return;
     }
 
@@ -307,8 +303,6 @@ void ai_toy_audio_recoder_cb(audio_recorder_msg_t *msg, void *user_data)
         ai_toy_led_off();
         //! 播放停止
         ai_toy_player_stop(ai_toy);
-        //! lcd 显示更新
-        tuya_ai_display_msg(&msg->mode, 1, TY_DISPLAY_TP_CHAT_MODE);
         //! llm 中止处理
         ty_ai_proc_event_send(ai_toy->llm, AI_PROC_INTERRUPT_EVENT, NULL, 0);
         //! player 播放提示音
@@ -487,25 +481,6 @@ STATIC VOID bm_chat_mode()
     if (rt == OPRT_OK)
         tal_sw_timer_start(bm_mode_timer_id, 6 * 1000, TAL_TIMER_ONCE);
 }
-STATIC VOID ai_toy_text_display(int type, UCHAR_T *data, INT_T len)
-{
-    static char  ai_text[512];
-    static int   ai_text_len = 0;
-
-    if (AI_PROC_TEXT_START == type) {
-        ai_text_len = 0;
-    } if (AI_PROC_TEXT_DATA == type) {
-        memcpy(ai_text + ai_text_len, data, len);
-        ai_text_len += len;
-        if (ai_text_len >= 80 * 3) {
-            TAL_PR_DEBUG("[%s %d]+++++++++++++(%s)(%d)",__func__, __LINE__, ai_text, ai_text_len);
-            ai_text_len = 0;
-        }
-    } else if (AI_PROC_TEXT_STOP == type) {
-        TAL_PR_DEBUG("[%s %d]+++++++++++++(%s)(%d)",__func__, __LINE__, ai_text, ai_text_len);
-        ai_text_len = 0;
-    }
-}
 
 static int ai_toy_proc_output_cb(ai_proc_msg_t *msg,  void *user_data)
 {
@@ -560,7 +535,6 @@ static int ai_toy_proc_output_cb(ai_proc_msg_t *msg,  void *user_data)
         break;
 
     case AI_PROC_ASR_EMOJI:
-        tuya_ai_display_msg(msg->data, msg->datalen, TY_DISPLAY_TP_EMOJI);
         break;
 
     case AI_PROC_TTS_EMOJI:
@@ -664,11 +638,9 @@ STATIC VOID _wf_nw_stat_cb(GW_WIFI_NW_STAT_E nw_stat)
         CHAR_T ccode[COUNTRY_CODE_LEN] = {0};
         tal_wifi_get_country_code(ccode);        
         s_lang = (NULL != strstr(ccode, "CN")? 0 : TY_AI_DEFAULT_LANG);
-        tuya_ai_display_msg(&s_lang, 1, TY_DISPLAY_TP_LANGUAGE);
         TAL_PR_DEBUG("network status = %d, ccode %s, language %d", nw_stat, ccode, s_lang);
     } else {
         s_lang = (NULL != strstr(region, "AY")? 0 : TY_AI_DEFAULT_LANG);
-        tuya_ai_display_msg(&s_lang, 1, TY_DISPLAY_TP_LANGUAGE);
         TAL_PR_DEBUG("network status = %d, region %s, language %d", nw_stat, region, s_lang);
     }
     TY_AI_TOY_T *ctx = s_ai_toy;
@@ -688,19 +660,15 @@ STATIC VOID _wf_nw_stat_cb(GW_WIFI_NW_STAT_E nw_stat)
     case STAT_UNPROVISION_AP_STA_UNCFG:
         // 软重启，未配网，播报配网提示
         ty_ai_toy_alert(TOY_ALERT_TYPE_NETWORK_CFG, TRUE);
-        tuya_ai_display_msg(NULL, 0, TY_DISPLAY_TP_STAT_NETCFG);
-        tuya_ai_display_msg(&net_stat, 1, TY_DISPLAY_TP_STAT_NET);
         tuya_set_led_light_type(s_ai_toy_led, OL_FLASH_LOW, 200, 0xFFFF);
         break;
 
     case STAT_STA_DISC:
-        tuya_ai_display_msg(&net_stat, 1, TY_DISPLAY_TP_STAT_NET);
         tuya_set_led_light_type(s_ai_toy_led, OL_LOW, 200, 0xFFFF);
         break;
 
     case STAT_CLOUD_CONN:
         net_stat = 1;
-        tuya_ai_display_msg(&net_stat, 1, TY_DISPLAY_TP_STAT_NET);
         tuya_set_led_light_type(s_ai_toy_led, OL_HIGH, 200, 0xFFFF);
         break;
     }
@@ -720,10 +688,6 @@ STATIC INT_T _event_session_new(VOID_T *data)
 {
     TAL_PR_NOTICE("connected to server");
     ty_ai_toy_alert(TOY_ALERT_TYPE_NETWORK_CONNECTED, TRUE);
-    tuya_ai_display_msg(NULL, 0, TY_DISPLAY_TP_STAT_ONLINE);
-    //tuya_ai_toy_battery_uninit();
-    //tuya_ai_toy_battery_init();
-
     return 0;
 }
 
