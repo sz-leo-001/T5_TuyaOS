@@ -52,6 +52,10 @@ extern "C" {
 #define BM_APP_POWER_EN         TUYA_GPIO_NUM_41
 #define BM_T5_CAMERA_EN         TUYA_GPIO_NUM_28
 #define BM_RK_POWER_EN          TUYA_GPIO_NUM_22
+#define BM_WDOG_WDI_GPIO        TUYA_GPIO_NUM_26
+#define BM_WDOG_TIMEOUT         1000 * 1000
+#define BM_WDOG_HL_INTERVAL     1
+#define BM_WDOG_ENABLE          0
 
 #if defined(BM_T5AI_BOARD) && BM_T5AI_BOARD == 1
 #define TY_AI_TOY_CFG_DEFAULT { \

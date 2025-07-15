@@ -38,6 +38,7 @@
 #include "tuya_ai_battery.h"
 #include "app_key.h"
 #include "app_touch.h"
+#include "tkl_semaphore.h"
 
 #include "bm_os_ota.h"
 #include "bm_app_imu.h"
@@ -46,12 +47,8 @@
 ************************macro define************************
 ***********************************************************/
 
-//#define PID                             "7ybwkhuhcrigju0b"
-#define PID                             "zbwbmdyemfa4ipkw"      // AI-Chat Multi-Mode PID
-
-#define BM_WDOG_WDI_GPIO                TUYA_GPIO_NUM_26
-#define BM_WDOG_TIMEOUT                 1100
-#define BM_WDOG_HL_INTERVAL             1
+#define PID                             "7ybwkhuhcrigju0b"
+//#define PID                             "zbwbmdyemfa4ipkw"      // AI-Chat Multi-Mode PID
 
 /***********************************************************
 ***********************typedef define***********************
@@ -70,6 +67,7 @@ extern VOID_T tuya_ai_camera_init(VOID_T);
 /* app thread handle */
 STATIC THREAD_HANDLE ty_app_thread = NULL;
 STATIC THREAD_HANDLE bm_wdog_thread = NULL;
+STATIC TKL_SEM_HANDLE bm_wdog_sem;
 
 /***********************************************************
 ***********************function define**********************
@@ -524,24 +522,42 @@ STATIC VOID_T tuya_app_thread(VOID_T *arg)
     ty_app_thread = NULL;
 }
 
-STATIC VOID_T bm_wdog_task(VOID_T *arg)
+STATIC VOID bm_wdog_task()
 {
-    OPERATE_RET rt = OPRT_OK;
-    TUYA_GPIO_BASE_CFG_T wdog_cfg = {
-        .mode = TUYA_GPIO_PUSH_PULL,
-        .direct = TUYA_GPIO_OUTPUT,
-        .level = TUYA_GPIO_LEVEL_HIGH
-    };
-    TUYA_CALL_ERR_LOG(tkl_gpio_init(BM_WDOG_WDI_GPIO, &wdog_cfg));
+    OPERATE_RET rt;
+     TUYA_GPIO_BASE_CFG_T wdog_cfg = {
+         .mode = TUYA_GPIO_PUSH_PULL,
+         .direct = TUYA_GPIO_OUTPUT,
+         .level = TUYA_GPIO_LEVEL_HIGH
+     };
+     TUYA_CALL_ERR_LOG(tkl_gpio_init(BM_WDOG_WDI_GPIO, &wdog_cfg));
+     tkl_semaphore_create_init(&bm_wdog_sem, 0, 1);
     while (1) {
+        tkl_semaphore_wait(bm_wdog_sem, 0xffffffff);
+        TAL_PR_DEBUG("-------------------------------------------------------[%s %d]\r\n", __func__, __LINE__);
         TUYA_CALL_ERR_LOG(tkl_gpio_write(BM_WDOG_WDI_GPIO, TUYA_GPIO_LEVEL_LOW));
         tal_system_sleep(BM_WDOG_HL_INTERVAL);
         TUYA_CALL_ERR_LOG(tkl_gpio_write(BM_WDOG_WDI_GPIO, TUYA_GPIO_LEVEL_HIGH));
-        tal_system_sleep(BM_WDOG_TIMEOUT);
     }
+ }
 
+STATIC VOID_T bm_timer_isr_cb(VOID_T *arg)
+{
+    tkl_semaphore_post(bm_wdog_sem);
 }
 
+STATIC VOID bm_wdog_timer_init()
+{
+    OPERATE_RET rt;
+    TUYA_TIMER_BASE_CFG_T cfg;
+
+    cfg.mode = TUYA_TIMER_MODE_PERIOD;
+    cfg.cb = bm_timer_isr_cb;
+    cfg.args = NULL;
+    
+    TUYA_CALL_ERR_LOG(tkl_timer_init(TUYA_TIMER_NUM_0, &cfg));
+    TUYA_CALL_ERR_LOG(tkl_timer_start(TUYA_TIMER_NUM_0, BM_WDOG_TIMEOUT));
+}
 /**
  * @brief user entry function
  *
@@ -558,8 +574,11 @@ VOID_T tuya_app_main(VOID)
     extern VOID_T tkl_system_psram_malloc_force_set(BOOL_T enable);
     tkl_system_psram_malloc_force_set(TRUE);
 
-    THREAD_CFG_T bm_thrd_param = {1024, THREAD_PRIO_6, "bm_wdog"};
+#if defined(BM_WDOG_ENABLE) && BM_WDOG_ENABLE == 1
+    THREAD_CFG_T bm_thrd_param = {1024, THREAD_PRIO_2, "bm_wdog"};
     tal_thread_create_and_start(&bm_wdog_thread, NULL, NULL, bm_wdog_task, NULL, &bm_thrd_param);
+    bm_wdog_timer_init();
+#endif
 
     THREAD_CFG_T thrd_param = {4096, THREAD_PRIO_2, "tuya_app_main"};
     tal_thread_create_and_start(&ty_app_thread, NULL, NULL, tuya_app_thread, NULL, &thrd_param);
