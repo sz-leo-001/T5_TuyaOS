@@ -686,8 +686,10 @@ STATIC INT_T _event_netcfg_err_cb(VOID_T *data)
 
 STATIC INT_T _event_session_new(VOID_T *data)
 {
+    OPERATE_RET rt = OPRT_OK;
     TAL_PR_NOTICE("connected to server");
     ty_ai_toy_alert(TOY_ALERT_TYPE_NETWORK_CONNECTED, TRUE);
+    TUYA_CALL_ERR_LOG(tkl_gpio_write(BM_APP_POWER_EN, TUYA_GPIO_LEVEL_HIGH));//临时方案，防止两个蓝牙配网干扰
     return 0;
 }
 
@@ -837,7 +839,6 @@ OPERATE_RET ty_ai_toy_hardware_init(TY_AI_TOY_T *ai_toy, TY_AI_TOY_CFG_T *cfg)
 VOID_T tuya_ai_camera_init(VOID_T)
 {
     OPERATE_RET rt = OPRT_OK;
-    TUYA_CALL_ERR_LOG(tkl_gpio_write(BM_APP_POWER_EN, TUYA_GPIO_LEVEL_HIGH));
     TUYA_CALL_ERR_LOG(tkl_gpio_write(BM_RK_POWER_EN, TUYA_GPIO_LEVEL_LOW));
 
     // DVP:0, UVC:1
