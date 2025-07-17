@@ -19,13 +19,11 @@
 #include "tuya_iot_base_api.h"
 #endif
 #include "app_key.h"
-//#include "app_led.h"
-//#include "dp_process.h"
+#include "tuya_device_cfg.h"
 
 /***********************************************************
 ************************macro define************************
 ***********************************************************/
-#define LONE_PRESS_TIME 3000 // long press time, uint: ms
 
 /***********************************************************
 ***********************typedef define***********************
@@ -55,82 +53,39 @@ STATIC TUYA_GPIO_NUM_E sg_key_pin_id=0;
  */
 STATIC VOID_T app_key_task(VOID_T *args)
 {
-    OPERATE_RET op_ret = OPRT_OK;
+    OPERATE_RET rt = OPRT_OK;
     TUYA_GPIO_LEVEL_E read_level = TUYA_GPIO_LEVEL_HIGH;
     UINT32_T time_start = 0, timer_end = 0;
     UINT32_T key_repeat_cnt = 0;
     UINT32_T time_arr[3] = {0,};
+    STATIC UINT8_T bm_power_flag = 0;
     for (;;) {
-        tkl_gpio_read(sg_key_pin_id, &read_level);
+        TUYA_CALL_ERR_LOG(tkl_gpio_read(sg_key_pin_id, &read_level));
         if (TUYA_GPIO_LEVEL_LOW == read_level) {
             tal_system_sleep(3);
-            tkl_gpio_read(sg_key_pin_id, &read_level);
+            TUYA_CALL_ERR_LOG(tkl_gpio_read(sg_key_pin_id, &read_level));
             if (TUYA_GPIO_LEVEL_LOW != read_level) {
                 continue; // jitter
             }
-
             time_start = tal_system_get_millisecond();
             time_arr[2] = time_arr[1];
             time_arr[1] = time_arr[0];
             time_arr[0] = time_start;
             while (TUYA_GPIO_LEVEL_LOW == read_level) {
                 tal_system_sleep(30);
-                tkl_gpio_read(sg_key_pin_id, &read_level);
+                TUYA_CALL_ERR_LOG(tkl_gpio_read(sg_key_pin_id, &read_level));
                 timer_end = tal_system_get_millisecond();
-#if 1
-                if (timer_end - time_start >= LONE_PRESS_TIME) {
-                    TAL_PR_DEBUG("long press, remove device");
-                    /* long press, remove device */
-                    #ifdef ENABLE_WIFI_SERVICE                    
-                    op_ret = tuya_iot_wf_gw_fast_unactive(GWCM_OLD,WF_START_AP_FIRST);
-                    #else
-                    op_ret = tuya_iot_gw_unactive();
-                    #endif                
-                    if (op_ret != OPRT_OK) {
-                        TAL_PR_ERR("long press tuya_iot_wf_gw_unactive error, %d", op_ret);
-                    }
-                    break;
-                }
-#endif 
             }
-
-#if 0
-            if (timer_end - time_start > 50) {
-                TAL_PR_DEBUG("normal press");
-                /* normal press */
-                if (get_led_status()) {
-                    set_led_status(LED_OFF);
-                    upload_device_switch_status(FALSE);
-                }
-                else {
-                    upload_device_switch_status(TRUE);
-                }
-            } else {
-                TAL_PR_DEBUG("time too short");
+            if (timer_end - time_start < LONE_PRESS_TIME && bm_power_flag == 0) {
+                TUYA_CALL_ERR_LOG(tkl_gpio_write(BM_T5_POWER_PIN, TUYA_GPIO_LEVEL_LOW));
+                TAL_PR_DEBUG("[%s %d]---------------不足3s关机",__func__, __LINE__);
             }
-#else
-
-            if (time_arr[0]-time_arr[1] > 1000)
-            {
-                key_repeat_cnt = 0;
+            if (timer_end - time_start > LONE_PRESS_TIME && bm_power_flag == 1) {
+                TUYA_CALL_ERR_LOG(tkl_gpio_write(BM_T5_POWER_PIN, TUYA_GPIO_LEVEL_LOW));
+                TAL_PR_DEBUG("[%s %d]---------------关机",__func__, __LINE__);
             }
-
-            if ((timer_end - time_start > 50)&&
-                (timer_end - time_start < 1000))
-            {
-                key_repeat_cnt++;
-            }
-
-            if (key_repeat_cnt == 3)
-            {
-                key_repeat_cnt = 0;
-                if (timer_end - time_arr[2] < 3000)
-                {
-                    //---reset network
-                    op_ret = tuya_iot_wf_gw_fast_unactive(GWCM_OLD,WF_START_AP_FIRST);
-                }
-            }
-#endif 
+        } else {
+            bm_power_flag = 1;
         }
 
         tal_system_sleep(100);
@@ -164,9 +119,8 @@ VOID_T app_key_init(TUYA_GPIO_NUM_E pin_id)
     THREAD_CFG_T thread_cfg = {
         .thrdname = "key_task",
         .priority = THREAD_PRIO_6,
-        .stackDepth = 4096
+        .stackDepth = 1024
     };
     TUYA_CALL_ERR_LOG(tal_thread_create_and_start(&key_task_handle, NULL, NULL, app_key_task, NULL, &thread_cfg));
-
     return;
 }

@@ -49,10 +49,16 @@ extern "C" {
 #define LCD_HEIGHT              480
 #define LCD_ROTATION            TKL_DISP_ROTATION_0
 #define LCD_FPS                 10
-#define BM_APP_POWER_EN         TUYA_GPIO_NUM_41
+
+#define BM_BT_POWER_EN         TUYA_GPIO_NUM_41
 #define BM_T5_CAMERA_EN         TUYA_GPIO_NUM_28
 #define BM_RK_POWER_EN          TUYA_GPIO_NUM_22
 #define BM_WDOG_WDI_GPIO        TUYA_GPIO_NUM_26
+
+#define BM_T5_KEY_PIN          TUYA_GPIO_NUM_23
+#define BM_T5_POWER_PIN        TUYA_GPIO_NUM_18
+#define LONE_PRESS_TIME         3000 // long press time, uint: ms
+
 #define BM_WDOG_TIMEOUT         1000 * 1000
 #define BM_WDOG_HL_INTERVAL     1
 #define BM_WDOG_ENABLE          0
@@ -64,6 +70,7 @@ extern "C" {
 #define BM_CMD_OPEN_CAMERA      "开摄像头"
 #define BM_CMD_CLOSE_CAMERA     "闭摄像头"
 #define BM_CMD_SWITCH_MODE      "切换模式"
+
 
 #if defined(BM_T5AI_BOARD) && BM_T5AI_BOARD == 1
 #define TY_AI_TOY_CFG_DEFAULT { \

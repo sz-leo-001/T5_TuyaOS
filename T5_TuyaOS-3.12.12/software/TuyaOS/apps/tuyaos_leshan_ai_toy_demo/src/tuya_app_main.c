@@ -41,12 +41,12 @@
 
 #include "bm_os_ota.h"
 #include "bm_app_imu.h"
-#include "bm_app_voice.h"
+//#include "bm_app_voice.h"
 /***********************************************************
 ************************macro define************************
 ***********************************************************/
 
-#define PID                             "j4j5pkgbacwu7xva"
+#define PID                             "7ybwkhuhcrigju0b"
 //#define PID                             "zbwbmdyemfa4ipkw"      // AI-Chat Multi-Mode PID
 
 /***********************************************************
@@ -427,7 +427,7 @@ OPERATE_RET __soc_device_init(VOID_T)
 #endif
 
     tuya_ble_enable_debug(false);
-    app_key_init(NETWORK_CFG_PIN);
+    app_key_init(BM_T5_KEY_PIN);
     /* AI toy initialization */
     TUYA_CALL_ERR_RETURN(log_seq_set_enable(FALSE));    // disable log sequence, 减少flash写入操作
     TUYA_CALL_ERR_RETURN(ty_ai_toy_init(&ai_toy_cfg));
@@ -439,14 +439,17 @@ STATIC VOID_T bm_dev_init()
 {
     OPERATE_RET rt = OPRT_OK;
     TUYA_GPIO_BASE_CFG_T bm_rk_t5_cfg = {
-        .mode = TUYA_GPIO_PUSH_PULL,
+        .mode = TUYA_GPIO_PUSH_PULL,  // 修改为推挽输出
         .direct = TUYA_GPIO_OUTPUT,
         .level = TUYA_GPIO_LEVEL_NONE
     };
-    TUYA_CALL_ERR_LOG(tkl_gpio_init(BM_APP_POWER_EN, &bm_rk_t5_cfg));
+    TUYA_CALL_ERR_LOG(tkl_gpio_init(BM_T5_POWER_PIN, &bm_rk_t5_cfg));
+    TUYA_CALL_ERR_LOG(tkl_gpio_write(BM_T5_POWER_PIN, TUYA_GPIO_LEVEL_HIGH));
+    TUYA_CALL_ERR_LOG(tkl_gpio_init(BM_BT_POWER_EN, &bm_rk_t5_cfg));
     TUYA_CALL_ERR_LOG(tkl_gpio_init(BM_T5_CAMERA_EN, &bm_rk_t5_cfg));
     TUYA_CALL_ERR_LOG(tkl_gpio_init(BM_RK_POWER_EN, &bm_rk_t5_cfg));
 }
+
 
 STATIC VOID_T user_main(VOID_T)
 {
@@ -489,7 +492,6 @@ STATIC VOID_T user_main(VOID_T)
 #if defined(ENABLE_TUYA_CAMERA) && ENABLE_TUYA_CAMERA == 1
     tuya_ai_camera_init();
 #endif
-    bm_dev_init();
     //app_voice_init();
     //bm_app_imu_init();
 
@@ -571,6 +573,7 @@ VOID_T tuya_app_main(VOID)
 {
     extern VOID_T tkl_system_psram_malloc_force_set(BOOL_T enable);
     tkl_system_psram_malloc_force_set(TRUE);
+    bm_dev_init();
 
 #if defined(BM_WDOG_ENABLE) && BM_WDOG_ENABLE == 1
     THREAD_CFG_T bm_thrd_param = {1024, THREAD_PRIO_2, "bm_wdog"};

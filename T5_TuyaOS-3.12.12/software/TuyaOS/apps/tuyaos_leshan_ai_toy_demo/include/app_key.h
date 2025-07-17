@@ -32,7 +32,6 @@ extern "C" {
 /***********************************************************
 ********************function declaration********************
 ***********************************************************/
-#define NETWORK_CFG_PIN  TUYA_GPIO_NUM_23
 /**
  * @brief key gpio init, creat key thread
  *
