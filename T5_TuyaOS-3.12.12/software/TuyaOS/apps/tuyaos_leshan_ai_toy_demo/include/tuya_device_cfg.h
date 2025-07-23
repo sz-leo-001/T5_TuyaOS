@@ -41,7 +41,7 @@ extern "C" {
 #define GFW_FIRMWARE_KEY_TY         "keytpvfk44w5qh7q"
 #define GFW_FIRMWARE_KEY            "keyu7c8py4qkv5pk"
 
-#define BM_T5AI_BOARD               1
+#define BM_T5AI_BOARD               0
 
 #if defined(T5AI_BOARD) && T5AI_BOARD == 1
 #define LCD_DEV_NAME     "ili9488"
@@ -53,24 +53,10 @@ extern "C" {
 #define BM_BT_POWER_EN         TUYA_GPIO_NUM_41
 #define BM_T5_CAMERA_EN         TUYA_GPIO_NUM_28
 #define BM_RK_POWER_EN          TUYA_GPIO_NUM_22
-#define BM_WDOG_WDI_GPIO        TUYA_GPIO_NUM_26
 
 #define BM_T5_KEY_PIN          TUYA_GPIO_NUM_23
 #define BM_T5_POWER_PIN        TUYA_GPIO_NUM_18
 #define LONE_PRESS_TIME         3000 // long press time, uint: ms
-
-#define BM_WDOG_TIMEOUT         1000 * 1000
-#define BM_WDOG_HL_INTERVAL     1
-#define BM_WDOG_ENABLE          0
-#define BM_CMD_VOICE_UP         "增大音量"
-#define BM_CMD_VOICE_DOWN       "减小音量"
-#define BM_CMD_VOICE_MAX        "最大音量"
-#define BM_CMD_VOICE_MIN        "最小音量"
-#define BM_CMD_VOICE_MIDDLE     "中等音量"
-#define BM_CMD_OPEN_CAMERA      "开摄像头"
-#define BM_CMD_CLOSE_CAMERA     "闭摄像头"
-#define BM_CMD_SWITCH_MODE      "切换模式"
-
 
 #if defined(BM_T5AI_BOARD) && BM_T5AI_BOARD == 1
 #define TY_AI_TOY_CFG_DEFAULT { \

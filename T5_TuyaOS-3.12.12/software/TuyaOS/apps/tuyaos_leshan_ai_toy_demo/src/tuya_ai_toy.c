@@ -26,7 +26,6 @@
 #include "audio_recorder.h"
 #include "tuya_ai_proc.h"
 #include "tkl_video_enc.h"
-#include "bm_voice_command.h"
 
 #define AI_TOY_PARA                     "ai_toy_para"
 #define LONG_KEY_TIME                   3000
@@ -81,10 +80,6 @@ typedef struct {
 STATIC TY_AI_TOY_T         *s_ai_toy = NULL;
 STATIC LED_HANDLE           s_ai_toy_led;
 STATIC UINT8_T              s_lang =  TY_AI_DEFAULT_LANG;
-
-STATIC StringMatcher        bm_matcher;
-STATIC TIMER_ID bm_mode_timer_id = NULL;
-STATIC BOOL_T bm_matcher_flag = FALSE;
 
 STATIC TKL_VENC_CONFIG_T h264_config;
 
@@ -391,97 +386,6 @@ void ai_toy_audio_recoder_cb(audio_recorder_msg_t *msg, void *user_data)
     }
 }
 
-STATIC VOID bm_voice_up()
-{
-    TAL_PR_DEBUG("[%s %d]+++++++++++++",__func__, __LINE__);
-    CHAR_T buf[32] = {0};
-    s_ai_toy->volume = s_ai_toy->volume + 5;
-    if (s_ai_toy->volume > 100)
-        s_ai_toy->volume = 100;
-    snprintf(buf, sizeof(buf), "{\"volume\": %d}", s_ai_toy->volume);
-    wd_common_write(AI_TOY_PARA, (CONST BYTE_T *)buf, strlen(buf));
-    tkl_ao_set_vol(TKL_AUDIO_TYPE_BOARD, TKL_AO_0, NULL, s_ai_toy->volume);
-    _report_sysinfo(3, PROP_VALUE, s_ai_toy->volume);
-}
-
-STATIC VOID bm_voice_down()
-{
-    TAL_PR_DEBUG("[%s %d]+++++++++++++",__func__, __LINE__);
-    CHAR_T buf[32] = {0};
-    if (s_ai_toy->volume < 5)
-        s_ai_toy->volume = 0;
-    else
-        s_ai_toy->volume = s_ai_toy->volume - 5;
-    snprintf(buf, sizeof(buf), "{\"volume\": %d}", s_ai_toy->volume);
-    wd_common_write(AI_TOY_PARA, (CONST BYTE_T *)buf, strlen(buf));
-    tkl_ao_set_vol(TKL_AUDIO_TYPE_BOARD, TKL_AO_0, NULL, s_ai_toy->volume);
-    _report_sysinfo(3, PROP_VALUE, s_ai_toy->volume);
-}
-
-STATIC VOID bm_voice_max()
-{
-    TAL_PR_DEBUG("[%s %d]+++++++++++++",__func__, __LINE__);
-    CHAR_T buf[32] = {0};
-    s_ai_toy->volume = 100;
-    snprintf(buf, sizeof(buf), "{\"volume\": %d}", s_ai_toy->volume);
-    wd_common_write(AI_TOY_PARA, (CONST BYTE_T *)buf, strlen(buf));
-    tkl_ao_set_vol(TKL_AUDIO_TYPE_BOARD, TKL_AO_0, NULL, s_ai_toy->volume);
-    _report_sysinfo(3, PROP_VALUE, s_ai_toy->volume);
-}
-
-STATIC VOID bm_voice_min()
-{
-    TAL_PR_DEBUG("[%s %d]+++++++++++++",__func__, __LINE__);
-    CHAR_T buf[32] = {0};
-    s_ai_toy->volume = 20;
-    snprintf(buf, sizeof(buf), "{\"volume\": %d}", s_ai_toy->volume);
-    wd_common_write(AI_TOY_PARA, (CONST BYTE_T *)buf, strlen(buf));
-    tkl_ao_set_vol(TKL_AUDIO_TYPE_BOARD, TKL_AO_0, NULL, s_ai_toy->volume);
-    _report_sysinfo(3, PROP_VALUE, s_ai_toy->volume);
-}
-
-STATIC VOID bm_voice_middle()
-{
-    TAL_PR_DEBUG("[%s %d]+++++++++++++",__func__, __LINE__);
-    CHAR_T buf[32] = {0};
-    s_ai_toy->volume = 50;
-    snprintf(buf, sizeof(buf), "{\"volume\": %d}", s_ai_toy->volume);
-    wd_common_write(AI_TOY_PARA, (CONST BYTE_T *)buf, strlen(buf));
-    tkl_ao_set_vol(TKL_AUDIO_TYPE_BOARD, TKL_AO_0, NULL, s_ai_toy->volume);
-    _report_sysinfo(3, PROP_VALUE, s_ai_toy->volume);
-}
-
-STATIC VOID_T __touch_timer_cb(TIMER_ID timer_id, VOID_T *arg)
-{
-    OPERATE_RET rt = OPRT_OK;
-    //TAL_PR_DEBUG("[%s %d]+++++++++++++",__func__, __LINE__);
-    audio_recorder_mode_t mode = audio_recorder_mode_get();
-    mode = (mode + 1) % AUDIO_RECODER_MODE_MAX;
-    if (mode == AUDIO_RECODER_MODE_KEY_HOLD)
-    {
-        mode = AUDIO_RECODER_MODE_KEY_ONCE;
-    }
-    tal_system_sleep(3000);
-    audio_recorder_mode_set(mode);	
-    TAL_PR_DEBUG("audio_recorder mode %d", mode);
-    CHAR_T buf[32] = {0};
-    snprintf(buf, sizeof(buf), "{\"wakeup\": %d}", mode);
-    TUYA_CALL_ERR_LOG(wd_user_param_write((CONST BYTE_T *)buf, strlen(buf)));
-
-    tal_sw_timer_stop(bm_mode_timer_id);
-    tal_sw_timer_delete(bm_mode_timer_id);
-    bm_mode_timer_id = NULL;
-}
-
-STATIC VOID bm_chat_mode()
-{
-    OPERATE_RET rt = OPRT_OK;
-    TAL_PR_DEBUG("[%s %d]+++++++++++++",__func__, __LINE__);
-    rt = tal_sw_timer_create(__touch_timer_cb, NULL, &bm_mode_timer_id);
-    if (rt == OPRT_OK)
-        tal_sw_timer_start(bm_mode_timer_id, 6 * 1000, TAL_TIMER_ONCE);
-}
-
 static int ai_toy_proc_output_cb(ai_proc_msg_t *msg,  void *user_data)
 {
     /*TAL_PR_DEBUG("[%s %d]+++++++++++++(type:%d)",__func__, __LINE__, msg->event);
@@ -502,11 +406,6 @@ static int ai_toy_proc_output_cb(ai_proc_msg_t *msg,  void *user_data)
 
     case AI_PROC_ASR_OK:
         ai_toy_led_on();
-        if (bm_is_matcher(msg->data, msg->datalen))
-            bm_matcher_flag = TRUE;
-        else 
-            bm_matcher_flag = FALSE;
-        break;
 
     case AI_PROC_ASR_EMPTY:
         ai_toy_state_update(toy, (AUDIO_RECODER_MODE_KEY_HOLD == audio_recorder_mode_get()) ? AI_TOY_IDLE : AI_TOY_LISTEN);
@@ -543,11 +442,6 @@ static int ai_toy_proc_output_cb(ai_proc_msg_t *msg,  void *user_data)
     //! 文本处理显示
     case AI_PROC_TEXT_START:
     case AI_PROC_TEXT_DATA:
-        if (bm_matcher_flag) {
-            if (bm_process_data(&bm_matcher, msg->data, msg->datalen) !=  CMD_NONE)
-                bm_matcher_reset(&bm_matcher);
-        }
-        break;
     case AI_PROC_TEXT_STOP:
         break;
 
@@ -689,7 +583,7 @@ STATIC INT_T _event_session_new(VOID_T *data)
     OPERATE_RET rt = OPRT_OK;
     TAL_PR_NOTICE("connected to server");
     ty_ai_toy_alert(TOY_ALERT_TYPE_NETWORK_CONNECTED, TRUE);
-    TUYA_CALL_ERR_LOG(tkl_gpio_write(BM_APP_POWER_EN, TUYA_GPIO_LEVEL_HIGH));//临时方案，防止两个蓝牙配网干扰
+    TUYA_CALL_ERR_LOG(tkl_gpio_write(BM_BT_POWER_EN, TUYA_GPIO_LEVEL_HIGH));//临时方案，防止两个蓝牙配网干扰
     return 0;
 }
 
@@ -1075,21 +969,6 @@ OPERATE_RET ty_ai_toy_start(TY_AI_TOY_T *ai_toy)
     }
 
     TY_AI_TOY_T *ctx = ai_toy;
-
-    // 预定义指令列表
-    static CommandDefinition commands[] = {
-        {(const uint8_t*)BM_CMD_VOICE_UP, 12, CMD_VOICE_UP, bm_voice_up},
-        {(const uint8_t*)BM_CMD_VOICE_DOWN, 12, CMD_VOICE_DOWN, bm_voice_down},
-        {(const uint8_t*)BM_CMD_VOICE_MAX, 12, CMD_VOICE_MAX, bm_voice_max},
-        {(const uint8_t*)BM_CMD_VOICE_MIN, 12, CMD_VOICE_MIN, bm_voice_min},
-        {(const uint8_t*)BM_CMD_VOICE_MIDDLE, 12, CMD_VOICE_MIDDLE, bm_voice_middle},
-        {(const uint8_t*)BM_CMD_OPEN_CAMERA, 12, CMD_OPEN_CAMERA, tuya_ai_camera_init},
-        {(const uint8_t*)BM_CMD_CLOSE_CAMERA, 12, CMD_CLOSE_CAMERA, tuya_ai_camera_uninit},
-        {(const uint8_t*)BM_CMD_SWITCH_MODE, 12, CMD_SWITCH_MODE, bm_chat_mode}
-    };
-
-    bm_matcher_init(&bm_matcher, commands, sizeof(commands) / sizeof(commands[0]));
-    bm_matcher_reset(&bm_matcher);
 
     ctx->ops.network_status_get   = _network_status_get;
 
