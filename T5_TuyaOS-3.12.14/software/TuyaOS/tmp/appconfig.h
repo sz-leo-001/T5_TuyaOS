@@ -1,0 +1,7 @@
+#define T5AI_BOARD 1
+// CONFIG_T5AI_BOARD_CELLULAR is not set
+// CONFIG_T5AI_BOARD_EYES is not set
+// CONFIG_T5AI_BOARD_EVB is not set
+// CONFIG_T5AI_BOARD_ROBOT is not set
+#define ENABLE_TUYA_CAMERA 1
+#define ENABLE_TUYA_UI 1
