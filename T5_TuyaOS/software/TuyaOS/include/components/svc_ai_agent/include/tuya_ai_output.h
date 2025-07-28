@@ -48,16 +48,17 @@ typedef BYTE_T AI_TEXT_TYPE_E;
 #define AI_TEXT_ASR 0x00
 #define AI_TEXT_NLG 0x01
 #define AI_TEXT_SKILL 0x02
+#define AI_TEXT_OTHER 0x03
 
 typedef struct {
     /** recv event */
-    OPERATE_RET(*event_cb)(AI_EVENT_TYPE etype, AI_PACKET_PT ptype);
+    OPERATE_RET(*event_cb)(AI_EVENT_TYPE etype, AI_PACKET_PT ptype, AI_EVENT_ID eid);
     /** recv media attr */
     OPERATE_RET(*media_attr_cb)(AI_BIZ_ATTR_INFO_T *attr);
     /** recv media data */
     OPERATE_RET(*media_data_cb)(AI_PACKET_PT type, CHAR_T *data, UINT_T len, UINT_T total_len);
     /** recv text stream */
-    OPERATE_RET(*text_cb)(AI_TEXT_TYPE_E type, CHAR_T *data, INT_T len);
+    OPERATE_RET(*text_cb)(AI_TEXT_TYPE_E type, ty_cJSON *root, BOOL_T eof);
     /** recv alert */
     OPERATE_RET(*alert_cb)(AI_ALERT_TYPE_E type);
 } AI_OUTPUT_CBS_T;
@@ -66,10 +67,12 @@ typedef struct {
  * @brief ai output event
  *
  * @param[in] type event type
+ * @param[in] ptype packet type
+ * @param[in] eid event id
  *
  * @return OPRT_OK on success. Others on error, please refer to tuya_error_code.h
  */
-OPERATE_RET tuya_ai_output_event(AI_EVENT_TYPE etype, AI_PACKET_PT ptype);
+OPERATE_RET tuya_ai_output_event(AI_EVENT_TYPE etype, AI_PACKET_PT ptype, AI_EVENT_ID eid);
 
 /**
  * @brief ai output start

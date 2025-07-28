@@ -9,7 +9,8 @@
 #include "media_evt.h"
 #include "tkl_video_enc.h"
 
-extern void tuya_multimedia_power_on(void);
+static uint8_t __h264_status = 0;
+static uint8_t __h264_pipeline_mode = 0;
 static TKL_VENC_PUT_CB upper_trans_cb = NULL;
 
 static void __frame_test_cb(frame_buffer_t *frame)
@@ -51,6 +52,9 @@ OPERATE_RET tkl_venc_init(INT32_T vi_chn, TKL_VENC_CONFIG_T *pconfig, INT32_T co
 
     if (pconfig->enable_h264_pipeline) {
         media_app_h264_pipeline_open();
+        __h264_pipeline_mode = 1;
+    } else {
+        __h264_pipeline_mode = 0;
     }
 
     if ((pconfig != NULL) && (pconfig->put_cb != NULL)) {
@@ -60,6 +64,7 @@ OPERATE_RET tkl_venc_init(INT32_T vi_chn, TKL_VENC_CONFIG_T *pconfig, INT32_T co
     transfer_app_task_init(__frame_test_cb);
     media_send_msg_sync(EVENT_TRANSFER_OPEN_IND, PIXEL_FMT_H264);
 
+    __h264_status = 1;
     return OPRT_OK;
 }
 
@@ -239,9 +244,17 @@ OPERATE_RET tkl_venc_uninit(TKL_VI_CHN_E vi_chn, TKL_VENC_CONFIG_T *pconfig)
     if (pconfig->enable_h264_pipeline) {
         media_app_h264_pipeline_close();
     }
+    __h264_status = 0;
     return OPRT_OK;
 }
 
+uint8_t tkl_venc_get_pipeline_mode(void)
+{
+    return __h264_pipeline_mode;
+}
 
-
+uint8_t tkl_venc_get_status(void)
+{
+    return __h264_status;
+}
 

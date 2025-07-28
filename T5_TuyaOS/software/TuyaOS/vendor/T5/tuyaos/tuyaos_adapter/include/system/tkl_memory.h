@@ -144,6 +144,16 @@ VOID_T *tkl_system_psram_realloc(VOID_T* ptr, size_t size);
 */
 INT_T tkl_system_get_free_heap_size(VOID_T);
 
+/**
+* @brief Get free heap size in psram
+*
+* @param VOID
+*
+* @note This API is used for getting free heap size.
+*
+* @return size of free heap
+*/
+INT_T tkl_system_psram_get_free_heap_size(VOID_T);
 #endif
 
 #ifdef __cplusplus

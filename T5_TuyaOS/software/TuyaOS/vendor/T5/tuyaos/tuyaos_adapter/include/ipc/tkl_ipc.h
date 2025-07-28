@@ -47,6 +47,8 @@ enum {
     TKL_IPC_TYPE_AUDIO_MIC_REF_AEC,		// TUYA ADD BK AEC
     TKL_IPC_TYPE_LVGL = 0x200,
     TKL_IPC_TYPE_ASR  = 0x201,
+    TKL_IPC_TYPE_AUDIO_TEST = 0x202,
+    TKL_IPC_TYPE_AUDIO_ENC = 0x203,         // 0x203 Audio encoder IPC type
 };
 
 

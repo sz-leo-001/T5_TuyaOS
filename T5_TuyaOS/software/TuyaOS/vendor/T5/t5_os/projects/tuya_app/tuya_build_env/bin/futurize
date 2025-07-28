@@ -1,6 +1,4 @@
-#!/bin/sh
-'''exec' /home/tuya/Documents/tuya/Projects/T5_TuyaOS-3.12.12/software/TuyaOS/vendor/T5/t5_os/projects/tuya_app/tuya_build_env/bin/python3 "$0" "$@"
-' '''
+#!/home/ln/pj/T5_TuyaOS-3.12.14/software/TuyaOS/vendor/T5/t5_os/projects/tuya_app/tuya_build_env/bin/python3
 # -*- coding: utf-8 -*-
 import re
 import sys

@@ -25,8 +25,8 @@
 #include "tuya_ai_protocol.h"
 #include "tuya_ai_event.h"
 
-#ifndef AI_MAX_SESSION_ID_NUM
-#define AI_MAX_SESSION_ID_NUM 5
+#ifndef AI_BIZ_MAX_NUM
+#define AI_BIZ_MAX_NUM 5
 #endif
 
 #define EVENT_AI_SESSION_NEW       "ai.session.new"
@@ -47,6 +47,8 @@ typedef union {
     AI_EVENT_ATTR_T event;
     /** session close attr */
     AI_SESSION_CLOSE_ATTR_T close;
+    /** session state change attr */
+    AI_SESSION_STATE_ATTR_T state;
 } AI_BIZ_ATTR_VALUE_T;
 
 typedef struct {
@@ -79,11 +81,16 @@ typedef union {
     AI_IMAGE_BIZ_HEAD_T image;
 } AI_BIZ_HD_T;
 
+typedef BYTE_T AI_BIZ_DATA_TYPE;
+#define AI_BIZ_DATA_TYPE_BYTE 0
+#define AI_BIZ_DATA_TYPE_JSON 1
 typedef struct {
     /** stream type */
     AI_STREAM_TYPE stream_flag;
     /** head data */
     AI_BIZ_HD_T value;
+    /** data type */
+    AI_BIZ_DATA_TYPE data_type;
     /** data total length */
     UINT_T total_len;
     /** data length */
@@ -119,7 +126,20 @@ typedef VOID(*AI_BIZ_SEND_FREE_CB)(CHAR_T *data);
  *
  * @return OPRT_OK on success. Others on error, please refer to tuya_error_code.h
  */
-typedef OPERATE_RET(*AI_BIZ_RECV_CB)(AI_BIZ_ATTR_INFO_T *attr, AI_BIZ_HEAD_INFO_T *head, CHAR_T *data, VOID *usr_data);
+typedef OPERATE_RET(*AI_BIZ_RECV_CB)(AI_BIZ_ATTR_INFO_T *attr, AI_BIZ_HEAD_INFO_T *head, VOID *data, VOID *usr_data);
+
+/**
+ * @brief monitor callback for biz data
+ * 
+ * @param[in] id channel id
+ * @param[in] attr attribute
+ * @param[in] head data head
+ * @param[in] payload data
+ * @param[in] usr_data user data
+ * 
+ * @return OPRT_OK on success. Others on error, please refer to tuya_error_code.h
+ */
+typedef OPERATE_RET(*AI_BIZ_MONITOR_CB)(USHORT_T id, AI_BIZ_ATTR_INFO_T *attr, AI_BIZ_HEAD_INFO_T *head, CHAR_T *data, VOID *usr_data);
 
 typedef struct {
     /** send packet type */
@@ -133,6 +153,8 @@ typedef struct {
 } AI_BIZ_SEND_DATA_T;
 
 typedef struct {
+    /** recv packet type */
+    AI_PACKET_PT type;
     /** recv channel id */
     USHORT_T id;
     /** recv channel cb */
@@ -145,11 +167,11 @@ typedef struct {
     /** send channel num */
     USHORT_T send_num;
     /** send channel data */
-    AI_BIZ_SEND_DATA_T send[AI_MAX_SESSION_ID_NUM];
+    AI_BIZ_SEND_DATA_T send[AI_BIZ_MAX_NUM];
     /** recv channel num */
     USHORT_T recv_num;
     /** recv channel data */
-    AI_BIZ_RECV_DATA_T recv[AI_MAX_SESSION_ID_NUM];
+    AI_BIZ_RECV_DATA_T recv[AI_BIZ_MAX_NUM];
     /** event cb */
     AI_EVENT_CB event_cb;
 } AI_SESSION_CFG_T;
@@ -158,14 +180,16 @@ typedef struct {
  * @brief create session
  *
  * @param[in] bizCode biz code
+ * @param[in] bizTag biz tag
  * @param[in] cfg session cfg
  * @param[in] attr user attr
  * @param[in] attr_len user attr len
+ * @param[in] token agent token
  * @param[out] id session id
  *
  * @return OPRT_OK on success. Others on error, please refer to tuya_error_code.h
  */
-OPERATE_RET tuya_ai_biz_crt_session(UINT_T bizCode, AI_SESSION_CFG_T *cfg, BYTE_T *attr, UINT_T attr_len, AI_SESSION_ID id);
+OPERATE_RET tuya_ai_biz_crt_session(UINT_T bizCode, UINT64_T bizTag, AI_SESSION_CFG_T *cfg, BYTE_T *attr, UINT_T attr_len, CHAR_T *token, AI_SESSION_ID id);
 
 /**
  * @brief delete session
@@ -191,6 +215,21 @@ OPERATE_RET tuya_ai_biz_del_session(AI_SESSION_ID id, AI_STATUS_CODE code);
 OPERATE_RET tuya_ai_send_biz_pkt(USHORT_T id, AI_BIZ_ATTR_INFO_T *attr, AI_PACKET_PT type, AI_BIZ_HEAD_INFO_T *head, CHAR_T *payload);
 
 /**
+ * @brief send ai biz packet with custom writer
+ *
+ * @param[in] id channel id
+ * @param[in] attr attribute
+ * @param[in] type packet type
+ * @param[in] head data head
+ * @param[in] payload data
+ * @param[in] writer custom writer, can be NULL
+ *
+ * @return OPRT_OK on success. Others on error, please refer to tuya_error_code.h
+ */
+OPERATE_RET tuya_ai_send_biz_pkt_custom(USHORT_T id, AI_BIZ_ATTR_INFO_T *attr, AI_PACKET_PT type,
+                                        AI_BIZ_HEAD_INFO_T *head, CHAR_T *payload, AI_PACKET_WRITER_T *writer);
+
+/**
  * @brief get send id
  *
  * @return send id
@@ -210,4 +249,91 @@ INT_T tuya_ai_biz_get_recv_id(VOID);
  * @return OPRT_OK on success. Others on error, please refer to tuya_error_code.h
  */
 OPERATE_RET tuya_ai_biz_init(VOID);
+
+/**
+ * @brief get session cfg
+ *
+ * @param[in] id session id
+ *
+ * @return session cfg
+ */
+AI_SESSION_CFG_T* tuya_ai_biz_get_session_cfg(AI_SESSION_ID id);
+
+/**
+ * @brief parse video attribute
+ *
+ * @param[in] de_buf decrypted buffer
+ * @param[in] attr_len length of the attribute
+ * @param[out] video pointer to AI_VIDEO_ATTR_T structure to fill in
+ *
+ * @return OPRT_OK on success. Others on error, please refer to tuya_error_code.h
+ */
+OPERATE_RET tuya_ai_parse_video_attr(CHAR_T *de_buf, UINT_T attr_len, AI_VIDEO_ATTR_T *video);
+
+/**
+ * @brief parse audio attribute
+ *
+ * @param[in] de_buf decrypted buffer
+ * @param[in] attr_len length of the attribute
+ * @param[out] audio pointer to AI_AUDIO_ATTR_T structure to fill in
+ *
+ * @return OPRT_OK on success. Others on error, please refer to tuya_error_code.h
+ */
+OPERATE_RET tuya_ai_parse_audio_attr(CHAR_T *de_buf, UINT_T attr_len, AI_AUDIO_ATTR_T *audio);
+
+/**
+ * @brief parse image attribute
+ *
+ * @param[in] de_buf decrypted buffer
+ * @param[in] attr_len length of the attribute
+ * @param[out] image pointer to AI_IMAGE_ATTR_T structure to fill in
+ *
+ * @return OPRT_OK on success. Others on error, please refer to tuya_error_code.h
+ */
+OPERATE_RET tuya_ai_parse_image_attr(CHAR_T *de_buf, UINT_T attr_len, AI_IMAGE_ATTR_T *image);
+
+/**
+ * @brief parse file attribute
+ *
+ * @param[in] de_buf decrypted buffer
+ * @param[in] attr_len length of the attribute
+ * @param[out] file pointer to AI_FILE_ATTR_T structure to fill in
+ *
+ * @return OPRT_OK on success. Others on error, please refer to tuya_error_code.h
+ */
+OPERATE_RET tuya_ai_parse_file_attr(CHAR_T *de_buf, UINT_T attr_len, AI_FILE_ATTR_T *file);
+
+/**
+ * @brief parse text attribute
+ *
+ * @param[in] de_buf decrypted buffer
+ * @param[in] attr_len length of the attribute
+ * @param[out] text pointer to AI_TEXT_ATTR_T structure to fill in
+ *
+ * @return OPRT_OK on success. Others on error, please refer to tuya_error_code.h
+ */
+OPERATE_RET tuya_ai_parse_text_attr(CHAR_T *de_buf, UINT_T attr_len, AI_TEXT_ATTR_T *text);
+
+/**
+ * @brief parse event attribute
+ *
+ * @param[in] de_buf decrypted buffer
+ * @param[in] attr_len length of the attribute
+ * @param[out] event pointer to AI_EVENT_ATTR_T structure to fill in
+ *
+ * @return OPRT_OK on success. Others on error, please refer to tuya_error_code.h
+ */
+OPERATE_RET tuya_ai_parse_event_attr(CHAR_T *de_buf, UINT_T attr_len, AI_EVENT_ATTR_T *event);
+
+/**
+ * @brief set monitor callback
+ *
+ * @param[in] recv_cb receive callback
+ * @param[in] send_cb send callback
+ * @param[in] usr_data user data
+ *
+ * @return OPRT_OK on success. Others on error, please refer to tuya_error_code.h
+ */
+OPERATE_RET tuya_ai_biz_monitor_register(AI_BIZ_MONITOR_CB recv_cb, AI_BIZ_MONITOR_CB send_cb, VOID *usr_data);
+
 #endif

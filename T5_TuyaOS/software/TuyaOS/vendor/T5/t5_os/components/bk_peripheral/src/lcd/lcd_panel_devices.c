@@ -23,6 +23,7 @@
 extern const lcd_device_t lcd_device_nv3047;
 extern const lcd_device_t lcd_device_st7735s;
 extern const lcd_device_t lcd_device_st7789;
+extern const lcd_device_t lcd_device_st7789p3;
 
 const lcd_device_t *lcd_devices[] =
 {
@@ -30,11 +31,12 @@ const lcd_device_t *lcd_devices[] =
     &lcd_device_st7735s,
     &lcd_device_st7789,
     &lcd_device_nv3047,
+	&lcd_device_st7789p3,
 
 #if CONFIG_LCD_SPI_GC9A01
 	&lcd_device_gc9a01,
 #endif
-	&lcd_device_gc9d01,
+
     &lcd_device_t35p128cq,
 #if CONFIG_LCD_ILI9488
     &lcd_device_ili9488,

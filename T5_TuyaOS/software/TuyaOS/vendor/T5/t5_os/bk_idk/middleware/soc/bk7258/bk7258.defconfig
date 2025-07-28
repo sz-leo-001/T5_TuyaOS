@@ -96,6 +96,8 @@ CONFIG_TRUSTENGINE=n
 # USB configuration
 #
 CONFIG_USB=n
+CONFIG_USB_CDC=n
+CONFIG_USB_CDC_MODEM=y
 # end of USB configuration
 
 CONFIG_WIFI_IP_AX_NEXT=y

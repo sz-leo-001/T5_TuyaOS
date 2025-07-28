@@ -67,9 +67,9 @@ typedef enum {
 
 	LCD_DEVICE_ST7796U, /**< 320X480 SPI */
 	LCD_DEVICE_GC9A01,	/**< 240*240 SPI */
-	LCD_DEVICE_GC9D01,	/**< 160*160 SPI */
 	LCD_DEVICE_ST7735S,
 	LCD_DEVICE_ST7789,	/**< 240*240 SPI */
+	LCD_DEVICE_ST7789P3,	/**< 320*173 SPI */
 } lcd_device_id_t;
 
 typedef enum {

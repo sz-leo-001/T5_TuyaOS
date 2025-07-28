@@ -70,8 +70,8 @@ bk_err_t bk_uvc_camera_open(media_camera_device_t *device)
 	}
 // Modified by TUYA Start
 #ifdef CONFIG_TUYA_GPIO_MAP
-extern int tkl_vi_set_power_info(uint8_t io, uint8_t active);
-    tkl_vi_set_power_info(device->ty_param[0], device->ty_param[1]);
+extern int tkl_vi_set_power_info(uint8_t device_type, uint8_t io, uint8_t active);
+    tkl_vi_set_power_info(UVC_CAMERA, device->ty_param[0], device->ty_param[1]);
 #endif // CONFIG_TUYA_GPIO_MAP
 // Modified by TUYA End
 

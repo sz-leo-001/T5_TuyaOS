@@ -152,6 +152,8 @@ typedef struct
     UINT_T enable;                                       // 1,enable.0,disable
 }TKL_AUDIO_VQE_PARAM_T;
 
+
+typedef VOID_T (*TKL_AUDIO_IPC_EVENT_CB)(VOID *buf, UINT_T len, VOID *args);
 /**
 * @brief ai init
 *
@@ -341,6 +343,11 @@ OPERATE_RET tkl_ai_detect_get_result(INT32_T card, TKL_MEDIA_DETECT_TYPE_E type,
 
 OPERATE_RET tkl_ao_clear_buffer(INT32_T card, TKL_AO_CHN_E chn);
 
+/**
+ * @brief init audio test
+ * 
+ */
+OPERATE_RET tkl_audio_test_init(TKL_AUDIO_IPC_EVENT_CB cb, void *args); 
 #ifdef __cplusplus
 }
 #endif

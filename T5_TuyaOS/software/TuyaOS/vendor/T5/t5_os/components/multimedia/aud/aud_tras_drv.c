@@ -423,7 +423,7 @@ static bk_err_t aud_tras_drv_aec_cfg(void)
 	#endif
 	aec_ctrl(temp_aec_info->aec, AEC_CTRL_CMD_SET_FLAGS, temp_aec_info->aec_config->init_flags);							//库内各模块开关; aec_init内默认赋值0x1f;
 	temp_aec_info->aec_config->mic_delay = 16;//0x0
-	temp_aec_info->aec_config->ec_depth = 0x02;//0x14 8  0x0e
+	temp_aec_info->aec_config->ec_depth = 0x14;//0x14 8  0x0e
 	temp_aec_info->aec_config->voice_vol =0x0d;//0xe
 	temp_aec_info->aec_config->ns_level = 0x5;//0x2  0x5
 	temp_aec_info->aec_config->ns_para = 0x02;//0x1   0x02
@@ -492,7 +492,7 @@ static bk_err_t aud_tras_drv_aec_cfg(void)
 
 static void aud_tras_drv_vad_flag_send(uint32_t flag)
 {
-	aud_tras_drv_mic_notify_t vad_nofity = {0, 0};
+	static aud_tras_drv_mic_notify_t vad_nofity = {0, 0};
 	vad_nofity.ptr_data = flag;
 	vad_nofity.length = 0;
 	mic_to_media_app_msg.event = EVENT_AUD_VAD_FLAG_NOTIFY;
@@ -990,6 +990,11 @@ static struct ipc_msg_s msg;
 static TY_AI_AUDIO_FRAME_T audio_frame_mic_ref_aec;
 extern TKL_IPC_HANDLE __ipc_handle[2];
 
+TUYA_WEAK_ATTRIBUTE void audio_dump_write(int type, uint8_t *data, uint16_t datalen)
+{
+	return;
+}
+
 static bk_err_t aud_tras_aec(void)
 {
 	bk_err_t ret = BK_OK;
@@ -1176,6 +1181,7 @@ static bk_err_t aud_tras_aec(void)
     }
 #endif
 
+#if defined(TUYA_UPLOAD_MIC_REF_AEC) && (TUYA_UPLOAD_MIC_REF_AEC == 1)
     if (audio_frame_mic_ref_aec.buf == NULL) {
         audio_frame_mic_ref_aec.buf = tkl_system_psram_malloc(aec_info_pr->samp_rate_points * 2 * 3);
         os_printf("audio_frame_mic_ref_aec.buf: %p \n", audio_frame_mic_ref_aec.buf);
@@ -1195,10 +1201,18 @@ static bk_err_t aud_tras_aec(void)
         audio_frame_mic_ref_aec.len += aec_info_pr->samp_rate_points * 2;
 		#endif
     }
+#endif
 
 #ifdef TY_AEC_DEBUG
     uint32_t begin = xTaskGetTickCount();
 #endif
+	void audio_dump_write(int type, uint8_t *data, uint16_t datalen);
+
+    int handle_len = aec_info_pr->samp_rate_points*2;
+
+	audio_dump_write(0, (uint8_t *)aec_info_pr->mic_addr, handle_len);
+	audio_dump_write(1, (uint8_t *)aec_info_pr->ref_addr, handle_len);
+
 	/* aec process data */
 	//os_printf("ref_addr:%p, mic_addr:%p, out_addr:%p \r\n", aec_context_pr->ref_addr, aec_context_pr->mic_addr, aec_context_pr->out_addr);
 	// GPIO_UP(50);
@@ -1227,6 +1241,8 @@ static bk_err_t aud_tras_aec(void)
         tkl_ipc_send(__ipc_handle[0], &msg, sizeof(struct ipc_msg_s));
     }
 #endif
+
+	audio_dump_write(2, (uint8_t *)aec_info_pr->out_addr, handle_len);
 
 #if MIC_DEBUG
     if(g_mic_data_save_flag)
@@ -3366,7 +3382,7 @@ static bk_err_t aud_tras_drv_voc_init(aud_intf_voc_config_t* voc_cfg)
 
 		#if CONFIG_DMIC_DUAL_NC_ALGRITHMS_OPEN
 		// add dmic dma malloc by junyi
-		aud_tras_drv_info.voc_info.dmic_dma_id = bk_dma_alloc(DMA_DEV_AUDIO);
+		aud_tras_drv_info.voc_info.dmic_dma_id = bk_fixed_dma_alloc(DMA_DEV_AUD_DMIC,  DMA_ID_11);
 		if ((aud_tras_drv_info.voc_info.dmic_dma_id < DMA_ID_0) || (aud_tras_drv_info.voc_info.dmic_dma_id >= DMA_ID_MAX)) {
 			LOGE("%s, %d, malloc dmic_dma_id dma fail \n", __func__, __LINE__);
 			err = BK_ERR_AUD_INTF_DMA;

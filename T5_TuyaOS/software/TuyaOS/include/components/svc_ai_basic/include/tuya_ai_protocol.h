@@ -39,6 +39,9 @@
 #define AI_SIGN_LEN 32
 #define AI_GCM_TAG_LEN 16
 #define AI_UUID_V4_LEN 38
+#define AI_SOLUTION_CODE_LEN 64
+#define AI_AGENT_TOKEN_LEN 64
+#define AI_TTS_URL_LEN 128
 
 #ifndef AI_MAX_FRAGMENT_LENGTH
 #define AI_MAX_FRAGMENT_LENGTH (20*1024)
@@ -81,6 +84,7 @@ typedef BYTE_T AI_PACKET_PT;
 #define AI_PT_SESSION_CLOSE  8
 #define AI_PT_CONN_REFRESH_REQ  9
 #define AI_PT_CONN_REFRESH_RESP  10
+#define AI_PT_SESSION_STATE_CHANGE  11
 #define AI_PT_VIDEO  30
 #define AI_PT_AUDIO  31
 #define AI_PT_IMAGE  32
@@ -98,6 +102,7 @@ typedef USHORT_T AI_ATTR_TYPE;
 #define AI_ATTR_WRITE_BUFFER_SIZE 17
 #define AI_ATTR_DERIVED_ALGORITHM 18
 #define AI_ATTR_DERIVED_IV 19
+#define AI_ATTR_PING_INTERVAL 20
 #define AI_ATTR_USER_NAME 21
 #define AI_ATTR_PASSWORD 22
 #define AI_ATTR_CONNECTION_ID 23
@@ -110,6 +115,7 @@ typedef USHORT_T AI_ATTR_TYPE;
 #define AI_ATTR_SESSION_STATUS_CODE 44
 #define AI_ATTR_AGENT_TOKEN 45
 #define AI_ATTR_SESSION_CLOSE_ERR_CODE 51
+#define AI_ATTR_SESSION_STATE_CHANGE_CODE 52
 #define AI_ATTR_EVENT_ID 61
 #define AI_ATTR_EVENT_TS 62
 #define AI_ATTR_STREAM_START_TS 63
@@ -153,6 +159,9 @@ typedef USHORT_T AI_STATUS_CODE;
 #define AI_CODE_CLOSE_BY_IO 603
 #define AI_CODE_CLOSE_BY_KEEP_ALIVE 604
 #define AI_CODE_CLOSE_BY_EXPIRE 605
+
+typedef USHORT_T AI_STATE_CHANGE_CODE;
+#define AI_CODE_AGENT_TOKEN_EXPIRED 1001
 
 typedef USHORT_T AI_VIDEO_CODEC_TYPE;
 #define VIDEO_CODEC_MPEG4 0
@@ -218,7 +227,6 @@ typedef struct {
     UINT_T tcp_port;
     UINT_T udp_port;
     UINT64_T expire;//unit:s
-    UINT_T biz_code;
     CHAR_T *username;
     CHAR_T *credential;
     CHAR_T *client_id;
@@ -226,7 +234,20 @@ typedef struct {
     CHAR_T *derived_iv;
     UINT_T host_num;
     CHAR_T **hosts;
-} AI_ATOP_CFG_INFO_T;
+} AI_SERVER_CFG_INFO_T;
+
+typedef struct {
+    UINT_T code;
+    UINT_T send_num;
+    CHAR_T send[AI_BIZ_MAX_NUM];
+    UINT_T recv_num;
+    CHAR_T recv[AI_BIZ_MAX_NUM];
+} AI_BIZ_CFG_INFO_T;
+typedef struct {
+    CHAR_T token[AI_AGENT_TOKEN_LEN];
+    CHAR_T tts_url[AI_TTS_URL_LEN];
+    AI_BIZ_CFG_INFO_T biz;
+} AI_AGENT_TOKEN_INFO_T;
 
 typedef union {
     UCHAR_T u8;
@@ -258,17 +279,37 @@ typedef struct {
     UCHAR_T reserve;
 } AI_PACKET_HEAD_T;
 
-typedef struct {
+typedef enum {
+    AI_STAGE_GET_FRAG_OFFSET,
+    AI_STAGE_GET_SEQUENCE,
+    AI_STAGE_PRE_WRITE,
+} AI_STAGE_E;
+
+struct ai_send_packet_t;
+struct ai_packet_writer_t;
+typedef OPERATE_RET (*AI_PACKET_DATA_UPDATE_CB)(AI_STAGE_E stage, VOID *data, struct ai_send_packet_t *info);
+typedef OPERATE_RET (*AI_PACKET_WRITE_CB)(struct ai_packet_writer_t *writer, VOID *buf, UINT_T buf_len);
+
+typedef struct ai_packet_writer_t {
+    AI_PACKET_DATA_UPDATE_CB update;    // callback to update internal data
+    AI_PACKET_WRITE_CB write;           // callback to write packet data
+    VOID *user_data;                    // user data to pass to the writer callback
+} AI_PACKET_WRITER_T;
+
+typedef struct ai_send_packet_t {
     AI_PACKET_PT type;
     UINT_T count;
     AI_ATTRIBUTE_T *attrs[AI_MAX_ATTR_NUM];
     UINT_T total_len;
     UINT_T len;
     CHAR_T *data;
+    AI_PACKET_WRITER_T *writer;
 } AI_SEND_PACKET_T;
 
 typedef struct {
     UINT_T biz_code;
+    UINT64_T biz_tag;
+    CHAR_T *token;
     CHAR_T *id;
     UINT_T user_len;
     BYTE_T *user_data;
@@ -278,6 +319,13 @@ typedef struct {
     CHAR_T *id;
     AI_STATUS_CODE code;
 } AI_SESSION_CLOSE_ATTR_T;
+
+typedef struct {
+    CHAR_T *id;
+    AI_STATE_CHANGE_CODE code;
+    UINT_T user_len;
+    BYTE_T *user_data;
+} AI_SESSION_STATE_ATTR_T;
 
 typedef struct {
     UINT_T user_len;
@@ -381,16 +429,20 @@ typedef struct {
 /**
  * @brief send ai client hello
  *
+ * @param[in] cfg ai server config info
+ *
  * @return OPRT_OK on success. Others on error, please refer to tuya_error_code.h
  */
-OPERATE_RET tuya_ai_basic_client_hello(VOID);
+OPERATE_RET tuya_ai_basic_client_hello(AI_SERVER_CFG_INFO_T *cfg);
 
 /**
  * @brief send ai auth req
  *
+ * @param[in] cfg ai server config info
+ *
  * @return OPRT_OK on success. Others on error, please refer to tuya_error_code.h
  */
-OPERATE_RET tuya_ai_basic_auth_req(VOID);
+OPERATE_RET tuya_ai_basic_auth_req(AI_SERVER_CFG_INFO_T *cfg);
 
 /**
  * @brief send ai conn close
@@ -438,25 +490,32 @@ OPERATE_RET tuya_ai_basic_pkt_send(AI_SEND_PACKET_T *info);
 OPERATE_RET tuya_ai_basic_pkt_frag_send(AI_SEND_PACKET_T *info);
 
 /**
- * @brief request atop info
+ * @brief create user attrs
+ *
+ * @param[in] in in data
+ * @param[in] attr_len attr length
+ * @param[out] attr_out out attr
+ * @param[out] attr_num out attr number
  *
  * @return OPRT_OK on success. Others on error, please refer to tuya_error_code.h
  */
-OPERATE_RET tuya_ai_basic_atop_req(VOID);
+AI_ATTRIBUTE_T* tuya_ai_create_attribute(AI_ATTR_TYPE type, AI_ATTR_PT payload_type, VOID *value, UINT_T len);
 
 /**
- * @brief get atop cfg info
+ * @brief basic setup
  *
- * @return atop cfg info
+ * @return OPRT_OK on success. Others on error, please refer to tuya_error_code.h
  */
-AI_ATOP_CFG_INFO_T* tuya_ai_basic_get_atop_cfg(VOID);
+OPERATE_RET tuya_ai_basic_setup(VOID);
 
 /**
  * @brief ai basic connect
  *
+ * @param[in] cfg ai server config info
+ *
  * @return OPRT_OK on success. Others on error, please refer to tuya_error_code.h
  */
-OPERATE_RET tuya_ai_basic_connect(VOID);
+OPERATE_RET tuya_ai_basic_connect(AI_SERVER_CFG_INFO_T *cfg);
 
 /**
  * @brief ai basic disconnect
@@ -516,7 +575,7 @@ OPERATE_RET tuya_ai_basic_session_close(CHAR_T *session_id, AI_STATUS_CODE code)
  *
  * @return OPRT_OK on success. Others on error, please refer to tuya_error_code.h
  */
-OPERATE_RET tuya_ai_basic_video(AI_VIDEO_ATTR_T *video, CHAR_T *data, UINT_T len, UINT_T total_len);
+OPERATE_RET tuya_ai_basic_video(AI_VIDEO_ATTR_T *video, CHAR_T *data, UINT_T len, UINT_T total_len, AI_PACKET_WRITER_T *writer);
 
 /**
  * @brief audio packet
@@ -528,7 +587,7 @@ OPERATE_RET tuya_ai_basic_video(AI_VIDEO_ATTR_T *video, CHAR_T *data, UINT_T len
  *
  * @return OPRT_OK on success. Others on error, please refer to tuya_error_code.h
  */
-OPERATE_RET tuya_ai_basic_audio(AI_AUDIO_ATTR_T *audio, CHAR_T *data, UINT_T len, UINT_T total_len);
+OPERATE_RET tuya_ai_basic_audio(AI_AUDIO_ATTR_T *audio, CHAR_T *data, UINT_T len, UINT_T total_len, AI_PACKET_WRITER_T *writer);
 
 /**
  * @brief image packet
@@ -540,7 +599,7 @@ OPERATE_RET tuya_ai_basic_audio(AI_AUDIO_ATTR_T *audio, CHAR_T *data, UINT_T len
  *
  * @return OPRT_OK on success. Others on error, please refer to tuya_error_code.h
  */
-OPERATE_RET tuya_ai_basic_image(AI_IMAGE_ATTR_T *image, CHAR_T *data, UINT_T len, UINT_T total_len);
+OPERATE_RET tuya_ai_basic_image(AI_IMAGE_ATTR_T *image, CHAR_T *data, UINT_T len, UINT_T total_len, AI_PACKET_WRITER_T *writer);
 
 /**
  * @brief file packet
@@ -552,7 +611,7 @@ OPERATE_RET tuya_ai_basic_image(AI_IMAGE_ATTR_T *image, CHAR_T *data, UINT_T len
  *
  * @return OPRT_OK on success. Others on error, please refer to tuya_error_code.h
  */
-OPERATE_RET tuya_ai_basic_file(AI_FILE_ATTR_T *file, CHAR_T *data, UINT_T len, UINT_T total_len);
+OPERATE_RET tuya_ai_basic_file(AI_FILE_ATTR_T *file, CHAR_T *data, UINT_T len, UINT_T total_len, AI_PACKET_WRITER_T *writer);
 
 /**
  * @brief text packet
@@ -564,7 +623,7 @@ OPERATE_RET tuya_ai_basic_file(AI_FILE_ATTR_T *file, CHAR_T *data, UINT_T len, U
  *
  * @return OPRT_OK on success. Others on error, please refer to tuya_error_code.h
  */
-OPERATE_RET tuya_ai_basic_text(AI_TEXT_ATTR_T *text, CHAR_T *data, UINT_T len, UINT_T total_len);
+OPERATE_RET tuya_ai_basic_text(AI_TEXT_ATTR_T *text, CHAR_T *data, UINT_T len, UINT_T total_len, AI_PACKET_WRITER_T *writer);
 
 /**
  * @brief event packet
@@ -575,7 +634,7 @@ OPERATE_RET tuya_ai_basic_text(AI_TEXT_ATTR_T *text, CHAR_T *data, UINT_T len, U
  *
  * @return OPRT_OK on success. Others on error, please refer to tuya_error_code.h
  */
-OPERATE_RET tuya_ai_basic_event(AI_EVENT_ATTR_T *event, CHAR_T *data, UINT_T len);
+OPERATE_RET tuya_ai_basic_event(AI_EVENT_ATTR_T *event, CHAR_T *data, UINT_T len, AI_PACKET_WRITER_T *writer);
 
 /**
  * @brief get attr value
@@ -593,10 +652,11 @@ OPERATE_RET tuya_ai_get_attr_value(CHAR_T *de_buf, UINT_T *offset, AI_ATTRIBUTE_
  *
  * @param[in] de_buf attr buf
  * @param[in] attr_len attr len
+ * @param[out] expire expire time
  *
  * @return OPRT_OK on success. Others on error, please refer to tuya_error_code.h
  */
-OPERATE_RET tuya_ai_refresh_resp(CHAR_T *de_buf, UINT_T attr_len);
+OPERATE_RET tuya_ai_refresh_resp(CHAR_T *de_buf, UINT_T attr_len, UINT64_T *expire);
 
 /**
  * @brief create user attrs
@@ -621,6 +681,13 @@ OPERATE_RET tuya_pack_user_attrs(AI_ATTRIBUTE_T *attr, UINT_T attr_num, BYTE_T *
  * @return OPRT_OK on success. Others on error, please refer to tuya_error_code.h
  */
 OPERATE_RET tuya_parse_user_attrs(CHAR_T *in, UINT_T attr_len, AI_ATTRIBUTE_T **attr_out, UINT_T *attr_num);
+
+/**
+ * @brief free user attrs
+ *
+ * @param[in] attr attribute
+ */
+VOID tuya_free_user_attrs(AI_ATTRIBUTE_T *attr);
 
 /**
  * @brief get uuid v4
@@ -675,5 +742,5 @@ VOID tuya_ai_basic_pkt_free(CHAR_T *data);
  * The function should be called after the AI basic protocol is initialized.
  * @return
  */
-VOID tuya_ai_basic_set_frag_flag(BOOL_T flag);
+VOID tuya_ai_basic_set_frag(BOOL_T flag);
 #endif

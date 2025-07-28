@@ -1,0 +1,20 @@
+/home/ln/pj/tuyaos/T5_TuyaOS/software/TuyaOS/output/T5_tuyaos_leshan_ai_toy_demo/.objs/static/apps/tuyaos_leshan_ai_toy_demo/src/audio_wakeup.c.o: \
+ /home/ln/pj/tuyaos/T5_TuyaOS/software/TuyaOS/apps/tuyaos_leshan_ai_toy_demo/src/audio_wakeup.c \
+ vendor/T5/tuyaos/tuyaos_adapter/include/asr/tkl_asr.h \
+ vendor/T5/tuyaos/tuyaos_adapter/include/utilities/include/tuya_cloud_types.h \
+ include/base/include/tuya_iot_config.h \
+ include/base/include/tuya_error_code.h \
+ vendor/T5/tuyaos/tuyaos_adapter/include/system/tkl_queue.h \
+ vendor/T5/tuyaos/tuyaos_adapter/include/ipc/tkl_ipc.h \
+ vendor/T5/tuyaos/tuyaos_adapter/include/system/tkl_thread.h \
+ vendor/T5/tuyaos/tuyaos_adapter/include/media/tkl_video_in.h \
+ vendor/T5/tuyaos/tuyaos_adapter/include/media/tkl_media.h \
+ vendor/T5/tuyaos/tuyaos_adapter/include/media/tkl_isp.h \
+ vendor/T5/tuyaos/tuyaos_adapter/include/system/tkl_memory.h \
+ vendor/T5/tuyaos/tuyaos_adapter/include/system/tkl_system.h \
+ vendor/T5/tuyaos/tuyaos_adapter/include/asr/libtutuClear/tutuClear.h \
+ vendor/T5/tuyaos/tuyaos_adapter/include/asr/libtutuClear/tutu_typedef.h \
+ /home/ln/pj/tuyaos/T5_TuyaOS/software/TuyaOS/vendor/T5/tuyaos//../t5_os/bk_idk/include/os/mem.h \
+ /home/ln/pj/tuyaos/T5_TuyaOS/software/TuyaOS/vendor/T5/tuyaos//../t5_os/bk_idk/include/common/bk_typedef.h \
+ /home/ln/pj/tuyaos/T5_TuyaOS/software/TuyaOS/vendor/T5/tuyaos//../t5_os/bk_idk/include/common/sys_config.h \
+ /home/ln/pj/tuyaos/T5_TuyaOS/software/TuyaOS/vendor/T5/tuyaos//../t5_os/build/bk7258/config/sdkconfig.h

@@ -42,6 +42,9 @@ void user_app_main(void)
     // disable shell echo for gpio test
     shell_echo_set(0);
 
+    extern int tkl_sleep_param_check_and_set(void);
+    tkl_sleep_param_check_and_set();
+
     extern void tuya_app_main(void);
     tuya_app_main();
 
@@ -94,21 +97,28 @@ int main(void)
 extern OPERATE_RET tuya_ipc_init(void);
     tuya_ipc_init();
 #if (CONFIG_SYS_CPU1)
-extern BOOL_T tuya_asr_enable(VOID_T);
     if (tuya_asr_enable()) {
+        bk_printf("tuya_asr_init\r\n");
         extern VOID_T tkl_system_psram_malloc_force_set(BOOL_T enable);
+        extern BOOL_T tuya_asr_enable(VOID_T);
+        extern VOID _tuya_asr_int(VOID_T);
         tkl_system_psram_malloc_force_set(TRUE);
         // FIXME: set cpu freq to 480M only for asr
         bk_pm_module_vote_cpu_freq(PM_DEV_ID_DECODER, PM_CPU_FRQ_480M);
+        _tuya_asr_init();
+
+    } else {
+        bk_printf("user_asr_init\r\n");
+        extern VOID_T tkl_system_psram_malloc_force_set(BOOL_T enable);
+        extern VOID user_asr_int(VOID_T);
+        tkl_system_psram_malloc_force_set(TRUE);
+        // FIXME: set cpu freq to 480M only for asr
+        bk_pm_module_vote_cpu_freq(PM_DEV_ID_DECODER, PM_CPU_FRQ_480M);
+        user_asr_init();
     }
 extern void tkl_fs_init(void);
     tkl_fs_init();
     // xTaskCreate(__fs_test, "fs_test", 4096, NULL, 6, (TaskHandle_t * const )&__fs_test_handle);
-extern VOID _tuya_asr_int(VOID_T);
-    if (tuya_asr_enable()) {
-        bk_printf("tuya_asr_init\r\n");
-        _tuya_asr_init();
-    }
 #endif
 
 
@@ -133,6 +143,11 @@ __attribute__((weak)) VOID _tuya_asr_init(VOID_T)
 {
     extern VOID_T tuya_asr_init(VOID_T);
     tuya_asr_init();
+}
+
+__attribute__((weak)) VOID user_asr_init(VOID_T)
+{
+    return;
 }
 
 __attribute__((weak)) BOOL_T tuya_asr_enable(VOID_T)

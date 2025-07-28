@@ -115,6 +115,11 @@ static const struct usbh_class_driver *usbh_find_class_driver(uint8_t class, uin
             if (index->vid == vid && index->pid == pid && index->class == class) {
                 return index->class_driver;
             }
+        } else if ((index->match_flags & (USB_CLASS_MATCH_INTF_CLASS | USB_CLASS_MATCH_INTF_SUBCLASS)) == 
+                   (USB_CLASS_MATCH_INTF_CLASS | USB_CLASS_MATCH_INTF_SUBCLASS)) {
+            if (index->class == class && index->subclass == subclass) {
+                return index->class_driver;
+            }
         } else if (index->match_flags & (USB_CLASS_MATCH_INTF_CLASS)) {
             if (index->class == class) {
                 return index->class_driver;
@@ -657,24 +662,47 @@ int usbh_enumerate(struct usbh_hubport *hport)
 
     USB_LOG_DBG("Enumeration success, start loading class driver\r\n");
     /*search supported class driver*/
-#if (1)//(CONFIG_STANDARD_DUALSTREAM)
-        for (uint8_t i = 0; i < hport->config.config_desc.bNumInterfaces; i++) {
-            intf_desc = &hport->config.intf[i].altsetting[0].intf_desc;
-    
-            struct usbh_class_driver *class_driver = (struct usbh_class_driver *)usbh_find_class_driver(intf_desc->bInterfaceClass, intf_desc->bInterfaceSubClass, intf_desc->bInterfaceProtocol, hport->device_desc.idVendor, hport->device_desc.idProduct);
-    
-            if (class_driver == NULL) {
-                USB_LOG_DBG("do not support Class:0x%02x,Subclass:0x%02x,Protocl:0x%02x\r\n",
-                            intf_desc->bInterfaceClass,
-                            intf_desc->bInterfaceSubClass,
-                            intf_desc->bInterfaceProtocol);
-    
-                continue;
-            }
-            hport->config.intf[i].class_driver = class_driver;
-            USB_LOG_DBG("Loading %s class driver\r\n", class_driver->driver_name);
-        }
+#if (CONFIG_USB_CDC_MODEM)
+    for (uint8_t i = 0; i < hport->config.config_desc.bNumInterfaces; i++) {
+        intf_desc = &hport->config.intf[i].altsetting[0].intf_desc;
 
+        struct usbh_class_driver *class_driver = (struct usbh_class_driver *)usbh_find_class_driver(intf_desc->bInterfaceClass, intf_desc->bInterfaceSubClass, intf_desc->bInterfaceProtocol, hport->device_desc.idVendor, hport->device_desc.idProduct);
+
+        if (class_driver == NULL) {
+            USB_LOG_DBG("do not support Class:0x%02x,Subclass:0x%02x,Protocl:0x%02x\r\n",
+                        intf_desc->bInterfaceClass,
+                        intf_desc->bInterfaceSubClass,
+                        intf_desc->bInterfaceProtocol);
+
+            continue;
+        }
+        hport->config.intf[i].class_driver = class_driver;
+        USB_LOG_DBG("Loading %s class driver\r\n", class_driver->driver_name);
+        ret = CLASS_CONNECT(hport, i);
+        if (ret < 0) {
+            ret = CLASS_DISCONNECT(hport, i);
+            goto errout;
+        }
+    }
+#else
+
+    for (uint8_t i = 0; i < hport->config.config_desc.bNumInterfaces; i++) {
+        intf_desc = &hport->config.intf[i].altsetting[0].intf_desc;
+
+        struct usbh_class_driver *class_driver = (struct usbh_class_driver *)usbh_find_class_driver(intf_desc->bInterfaceClass, intf_desc->bInterfaceSubClass, intf_desc->bInterfaceProtocol, hport->device_desc.idVendor, hport->device_desc.idProduct);
+
+        if (class_driver == NULL) {
+            USB_LOG_DBG("do not support Class:0x%02x,Subclass:0x%02x,Protocl:0x%02x\r\n",
+                        intf_desc->bInterfaceClass,
+                        intf_desc->bInterfaceSubClass,
+                        intf_desc->bInterfaceProtocol);
+
+            continue;
+        }
+        hport->config.intf[i].class_driver = class_driver;
+        USB_LOG_DBG("Loading %s class driver\r\n", class_driver->driver_name);
+    }
+	
         // Modified by TUYA Start
         if (hport->config.intf[0].class_driver == NULL) {
             bk_printf("--- hport->config.intf[0].class_driver is NULL\r\n");
@@ -688,28 +716,6 @@ int usbh_enumerate(struct usbh_hubport *hport)
             goto errout;
         }
 
-//#else
-//    for (uint8_t i = 0; i < hport->config.config_desc.bNumInterfaces; i++) {
-//        intf_desc = &hport->config.intf[i].altsetting[0].intf_desc;
-//
-//        struct usbh_class_driver *class_driver = (struct usbh_class_driver *)usbh_find_class_driver(intf_desc->bInterfaceClass, intf_desc->bInterfaceSubClass, intf_desc->bInterfaceProtocol, hport->device_desc.idVendor, hport->device_desc.idProduct);
-//
-//        if (class_driver == NULL) {
-//            USB_LOG_DBG("do not support Class:0x%02x,Subclass:0x%02x,Protocl:0x%02x\r\n",
-//                        intf_desc->bInterfaceClass,
-//                        intf_desc->bInterfaceSubClass,
-//                        intf_desc->bInterfaceProtocol);
-//
-//            continue;
-//        }
-//        hport->config.intf[i].class_driver = class_driver;
-//        USB_LOG_DBG("Loading %s class driver\r\n", class_driver->driver_name);
-//        ret = CLASS_CONNECT(hport, i);
-//        if (ret < 0) {
-//            ret = CLASS_DISCONNECT(hport, i);
-//            goto errout;
-//        }
-//    }
 #endif
 
 

@@ -63,7 +63,7 @@ typedef struct {
 
 typedef struct {
     AI_ATTR_BASE_T attr;
-    AI_INPUT_SEND_T send[AI_MAX_SESSION_ID_NUM];
+    AI_INPUT_SEND_T send[AI_BIZ_MAX_NUM];
 } AI_INPUT_CFG_T;
 
 /**

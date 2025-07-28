@@ -161,8 +161,8 @@ void wdt_hal_force_reboot(void)
 {
     //disable AON WDT as the ROSC 32K need to be disabled
 #if CONFIG_DEBUG_FIRMWARE || CONFIG_NMI_WDT_EN
-    wdt_hal_nmi_reboot();
-#else
+//     wdt_hal_nmi_reboot();
+// #else
     REG_WRITE(SOC_AON_WDT_REG_BASE, 0x5A000A);
     REG_WRITE(SOC_AON_WDT_REG_BASE, 0xA5000A);
 

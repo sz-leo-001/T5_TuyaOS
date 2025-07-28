@@ -637,7 +637,7 @@ OPERATE_RET tkl_i2c_master_receive(TUYA_I2C_NUM_E port, USHORT_T dev_addr, VOID_
     if(ret < 0)
         return OPRT_COM_ERROR;
 
-    bk_printf("iic read %02x %02x\n", dev_addr, *(uint8_t *)data);
+    // bk_printf("iic read %02x %02x\n", dev_addr, *(uint8_t *)data);
     return OPRT_OK;
 }
 /**

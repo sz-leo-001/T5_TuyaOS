@@ -43,7 +43,7 @@ list(APPEND incs
     $ENV{ARMINO_PATH}/../../tuyaos/tuyaos_adapter/include/asr/bat_asr
     $ENV{ARMINO_PATH}/../../tuyaos/tuyaos_adapter/include/asr/wanson_asr
     $ENV{ARMINO_PATH}/../../tuyaos/tuyaos_adapter/include/asr/libtutuClear
-
+    $ENV{ARMINO_PATH}/../../tuyaos/tuyaos_adapter/include/cellular
 )
 
 if ("${CONFIG_CPU_INDEX}" STREQUAL "0")
@@ -68,6 +68,7 @@ if (NOT "${CONFIG_CPU_INDEX}" STREQUAL "2")
     list(APPEND srcs
         src/misc/tkl_asr.c
         src/driver/tkl_display.c
+        src/driver/tkl_audio_enc.c
         src/driver/tkl_video_enc.c
         src/driver/tkl_video_in.c
         src/driver/tkl_audio.c
@@ -105,11 +106,13 @@ if (NOT "${CONFIG_CPU_INDEX}" STREQUAL "2")
         src/driver/tkl_wifi.c
         src/driver/encrypt.c
         src/driver/tkl_wired.c
+	src/driver/tkl_cellular.c
         include/init/src/tkl_init_system.c
         include/init/src/tkl_init_common.c
         include/init/src/tkl_init_network.c
         include/init/src/tkl_init_wifi.c
         include/init/src/tkl_init_wired.c
+	include/init/src/tkl_init_cellular.c
         include/utilities/src/tuya_hashmap.c
         include/utilities/src/tuya_ringbuf.c
         include/utilities/src/tuya_smartpointer.c
@@ -241,10 +244,10 @@ list(APPEND incs "${OUTPUT_VAR}/include")
 set(lwip_select $ENV{TUYA_LWIP_STACK_USED})
 if (lwip_select STREQUAL "lwip_bk")
     message(STATUS "--------------- bk lwip ---------------")
-    armino_component_register(SRCS "${srcs}" INCLUDE_DIRS "${incs}" REQUIRES bk_common bk_log multimedia bk_usb bk_draw_blend media_service lvgl bk_vfs bk_cli lwip_intf_v2_1)
+    armino_component_register(SRCS "${srcs}" INCLUDE_DIRS "${incs}" REQUIRES bk_common bk_log multimedia bk_usb bk_draw_blend media_service lvgl bk_vfs bk_cli lwip_intf_v2_1 bk_modem)
 else ()
     message(STATUS "--------------- tuya lwip ---------------")
-    armino_component_register(SRCS "${srcs}" INCLUDE_DIRS "${incs}" REQUIRES bk_common bk_log multimedia bk_usb bk_draw_blend media_service lvgl bk_vfs bk_cli)
+    armino_component_register(SRCS "${srcs}" INCLUDE_DIRS "${incs}" REQUIRES bk_common bk_log multimedia bk_usb bk_draw_blend media_service lvgl bk_vfs bk_cli bk_modem)
 endif()
 
 add_prebuilt_library(lib$ENV{TUYA_APP_NAME}.a "$ENV{TUYA_PROJECT_DIR}/libs/lib$ENV{TUYA_APP_NAME}.a")

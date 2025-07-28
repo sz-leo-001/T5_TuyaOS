@@ -1,0 +1,48 @@
+#include <common/bk_include.h>
+#include <driver/lcd_types.h>
+
+static const lcd_qspi_init_cmd_t st7789p3_init_cmds[] =
+{
+    //! set x+y offset
+    {0x00,     {0x00, 0x22}, 0xFE},
+
+    {0x11,     {0x00}, 0},
+    {0x00,     {0x64}, 0xFF},                      // sleep
+    //! set direction 320 * 172
+    {0x36,     {0xA0}, 1},
+
+    {0x3A,     {0x05}, 1},
+    {0xB2,     {0x0C, 0x0C, 0x00, 0x33, 0x33}, 5},
+    {0xB7,     {0x35}, 1},
+    {0xBB,     {0x35}, 1},
+    {0xC0,     {0x2C}, 1},
+    {0xC2,     {0x01}, 1},
+    {0xC3,     {0x13}, 1},
+    {0xC4,     {0x20}, 1},
+    {0xC6,     {0x0F}, 1},
+    {0xD0,     {0xA4, 0xA1}, 2},
+    {0xD6,     {0xA1}, 1},
+    {0xE0,     {0xF0, 0x00, 0x04, 0x04, 0x04, 0x05, 0x29, 0x33, 0x3E, 0x38, 0x12, 0x12, 0x28, 0x30}, 14},
+    {0xE1,     {0xF0, 0x07, 0x0A, 0x0D, 0x0B, 0x07, 0x28, 0x33, 0x3E, 0x36, 0x14, 0x14, 0x29, 0x32}, 14},
+    {0x11,     {0x00}, 0},      // Exit sleep mode
+    {0x21,     {0x00}, 0},      // Display inversion on
+    {0x29,     {0x00}, 0}       // Display ON
+};
+
+static const lcd_spi_t lcd_spi_st7789p3_config =
+{
+    .clk = LCD_QSPI_48M,
+    .init_cmd = st7789p3_init_cmds,
+    .device_init_cmd_len = sizeof(st7789p3_init_cmds) / sizeof (lcd_qspi_init_cmd_t),
+};
+
+const lcd_device_t lcd_device_st7789p3 =
+{
+    .id = LCD_DEVICE_ST7789P3,
+    .name = "st7789p3",
+    .type = LCD_TYPE_SPI,
+    .ppi = (PIXEL_170 + 2) << 16 | PIXEL_320,
+    .spi = &lcd_spi_st7789p3_config,
+    .init = NULL,
+    .lcd_off = NULL,
+};

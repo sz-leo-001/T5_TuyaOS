@@ -185,8 +185,11 @@ INT_T tkl_system_get_random(CONST UINT_T range)
     if (!exec_flag) {
         exec_flag = TRUE;
     }
-
+#if CONFIG_SYS_CPU0
     return (bk_rand() % trange);
+#else 
+    return (rand() % trange);
+#endif
 }
 
 #define EFUSE_DEVICE_ID_BYTE_NUM 5
@@ -194,6 +197,7 @@ INT_T tkl_system_get_random(CONST UINT_T range)
 
 OPERATE_RET tkl_system_get_cpu_info(TUYA_CPU_INFO_T **cpu_ary, INT_T *cpu_cnt)
 {
+#if CONFIG_SYS_CPU0
     TUYA_CPU_INFO_T *cpu = tkl_system_malloc(sizeof(TUYA_CPU_INFO_T));
     if (NULL == cpu) {
         return OPRT_MALLOC_FAILED;
@@ -206,6 +210,8 @@ OPERATE_RET tkl_system_get_cpu_info(TUYA_CPU_INFO_T **cpu_ary, INT_T *cpu_cnt)
     }
 
     *cpu_ary = cpu;
-
     return OPRT_OK;
+#else 
+    return OPRT_NOT_SUPPORTED;
+#endif
 }

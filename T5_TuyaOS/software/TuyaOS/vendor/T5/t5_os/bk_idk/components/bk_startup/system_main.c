@@ -146,12 +146,12 @@ static uint32 get_partition_addr(uint32 cpu_id)
 		{
 			part_id = BK_PARTITION_APPLICATION1;
 			break;
-		} 
+		}
 		case 2:
 		{
 			part_id = BK_PARTITION_APPLICATION2;
 			break;
-		} 
+		}
 		default:
 			return 0;
 	}
@@ -177,7 +177,7 @@ void reset_cpu1_core(uint32 offset, uint32_t start_flag)
 	extern void mon_reset_cpu1(u32 enable, u32 start_addr);
 
 	mon_reset_cpu1(start_flag, offset);
-	#else	
+	#else
 	sys_drv_set_cpu1_pwr_dw(0);
 	sys_drv_set_cpu1_boot_address_offset(offset >> 8);
 	sys_drv_set_cpu1_reset(start_flag);

@@ -58,6 +58,7 @@ gpio_id_t tkl_adc_to_pin_func(adc_chan_t adc)
     switch (adc) {
         case ADC_1:  gpio_pin = GPIO_25; break;
         case ADC_2:  gpio_pin = GPIO_24; break;
+        case ADC_3:  gpio_pin = GPIO_23; break;
         case ADC_4:  gpio_pin = GPIO_28; break;
         case ADC_15: gpio_pin = GPIO_13; break;
         case ADC_14: gpio_pin = GPIO_12; break;

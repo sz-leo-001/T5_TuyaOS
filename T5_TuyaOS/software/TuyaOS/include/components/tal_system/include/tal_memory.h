@@ -87,6 +87,14 @@ VOID_T *tal_realloc(VOID_T* ptr, SIZE_T size);
  */
 INT32_T tal_system_get_free_heap_size(VOID_T);
 
+/**
+ * @brief set system to use psram malloc
+ *
+ * @param[in] flag: TRUE to use psram malloc, FALSE to use normal malloc
+ *
+ */
+VOID_T tal_system_set_psram_malloc(BOOL_T flag);
+
 #if defined(ENABLE_EXT_RAM) && (ENABLE_EXT_RAM==1)
 /**
  * @brief This API is used to alloc memory of system in psram.

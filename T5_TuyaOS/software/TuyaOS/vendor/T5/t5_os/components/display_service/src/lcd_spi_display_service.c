@@ -458,6 +458,14 @@ void lcd_spi_backlight_open(void)
     bk_gpio_set_config(LCD_SPI_BACKLIGHT_PIN, &config);
     BK_LOG_ON_ERR(bk_gpio_set_output_high(LCD_SPI_BACKLIGHT_PIN));
 }
+static uint8_t s_disp_x_offset = 0;
+static uint8_t s_disp_y_offset = 0;
+
+void lcd_disp_offset_set(uint8_t x_offset, uint8_t y_offset)
+{
+    s_disp_x_offset = x_offset;
+    s_disp_y_offset = y_offset;
+}
 
 void lcd_spi_backlight_close(void)
 {
@@ -499,7 +507,9 @@ void lcd_spi_init(uint8_t id, const lcd_device_t *device)
     if (device->spi->init_cmd != NULL) {
         const lcd_qspi_init_cmd_t *init = device->spi->init_cmd;
         for (uint32_t i = 0; i < device->spi->device_init_cmd_len; i++) {
-            if (init->data_len == 0xFF) {
+            if (init->data_len == 0xFE) {
+                lcd_disp_offset_set(init->data[0], init->data[1]);
+            } else if (init->data_len == 0xFF) {
                 rtos_delay_milliseconds(init->data[0]);
             } else {
                 lcd_spi_send_cmd(id, init->cmd);
@@ -533,10 +543,18 @@ void lcd_spi_display_frame(uint8_t id, uint8_t *frame_buffer, uint32_t width, ui
 {
     uint8_t column_value[4] = {0};
     uint8_t row_value[4] = {0};
-    column_value[2] = (width >> 8) & 0xFF,
-    column_value[3] = (width & 0xFF) - 1,
-    row_value[2] = (height >> 8) & 0xFF;
-    row_value[3] = (height & 0xFF) - 1;
+    
+    row_value[0]    = 0,
+    row_value[1]    = s_disp_y_offset,
+    row_value[2]    = ((height + s_disp_y_offset) >> 8) & 0xFF;
+    row_value[3]    = ((height + s_disp_y_offset) & 0xFF) - 1;
+
+
+    column_value[0] = 0;
+    column_value[1] = s_disp_x_offset;
+    column_value[2] = ((width + s_disp_x_offset) >> 8) & 0xFF,
+    column_value[3] = ((width + s_disp_x_offset) & 0xFF) - 1,
+
 
     lcd_spi_send_cmd(id, LCD_SPI_DEVICE_CASET);
     lcd_spi_send_data(id, column_value, 4);

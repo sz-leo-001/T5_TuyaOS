@@ -227,7 +227,7 @@ int __tuya_tls_random(void *p_rng, unsigned char *output, size_t output_len);
  * @brief set tls calloc and free function
  *
  */
-void tuya_tls_set_calloc_and_free(void);
+void tuya_tls_set_calloc_and_free(void* (*calloc)(size_t nmemb, size_t size), void (*free)(void *p));
 
 /**
  * @brief

@@ -9,6 +9,7 @@
 #include "tkl_semaphore.h"
 #include "tkl_system.h"
 #include "tkl_gpio.h"
+#include "tkl_ipc.h"
 
 // 驱动内部使用的是4
 #define DRIVER_SPEAK_FIFO_FRAME_NUM 4
@@ -813,4 +814,30 @@ OPERATE_RET tkl_ai_detect_stop(INT32_T card, TKL_MEDIA_DETECT_TYPE_E type)
 OPERATE_RET tkl_ai_detect_get_result(INT32_T card, TKL_MEDIA_DETECT_TYPE_E type, TKL_AUDIO_DETECT_RESULT_T *presult)
 {
     return OPRT_NOT_SUPPORTED;
+}
+
+/**
+ * @brief test audio
+ * 
+ * @param cb 
+ * @param args 
+ * @return OPERATE_RET 
+ */
+
+STATIC TKL_AUDIO_IPC_EVENT_CB tuya_ipc_audio_cb;
+STATIC VOID *tuya_ipc_audio_args;
+OPERATE_RET tkl_audio_test_init(TKL_AUDIO_IPC_EVENT_CB cb, void *args) 
+{
+    tuya_ipc_audio_cb     = cb;
+    tuya_ipc_audio_args   = args;
+
+    return OPRT_OK;
+}
+
+OPERATE_RET tkl_audio_ipc_func_cb(TKL_IPC_HANDLE handle, UINT8_T *buf, UINT32_T buf_len)
+{
+    if (tuya_ipc_audio_cb) {
+        tuya_ipc_audio_cb(buf, buf_len, tuya_ipc_audio_args);
+    }
+    return OPRT_OK;
 }

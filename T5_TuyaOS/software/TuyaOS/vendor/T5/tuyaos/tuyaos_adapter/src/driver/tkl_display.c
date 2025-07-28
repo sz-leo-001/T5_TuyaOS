@@ -40,6 +40,7 @@
 #include "tuya_gpio_map.h"
 
 static uint8_t __lcd_init_flag = 0;
+static uint8_t __lcd_pipeline_mode = 0;
 
 static TKL_DISP_LL_CTRL_S __disp_ll_conf = {
     // default config: tuya board
@@ -204,6 +205,11 @@ int tkl_display_rgb_mode(void)
 int tkl_display_bl_mode(void)
 {
     return __disp_ll_conf.bl.mode;
+}
+
+int tkl_display_pipeline_mode(void)
+{
+    return __lcd_pipeline_mode;
 }
 
 OPERATE_RET tkl_display_bl_ctrl_io(uint8_t *io, uint8_t *active_level)
@@ -403,9 +409,11 @@ OPERATE_RET tkl_disp_init(TKL_DISP_DEVICE_S *display_device, TKL_DISP_EVENT_HAND
     if (info->ll_ctrl.enable_lcd_pipeline) {
         media_app_pipline_set_rotate(rotate);
         media_app_lcd_pipeline_open(&info->ll_ctrl);
+        __lcd_pipeline_mode = 1;
     } else {
         media_app_lcd_rotate(rotate);
         media_app_lcd_open(&info->ll_ctrl);
+        __lcd_pipeline_mode = 0;
     }
 
     if (tkl_display_bl_mode() == TKL_DISP_BL_GPIO) {

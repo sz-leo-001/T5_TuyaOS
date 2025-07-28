@@ -23,6 +23,7 @@
 #include "tuya_cloud_com_defs.h"
 #include "tuya_cloud_types.h"
 #include "tuya_ai_protocol.h"
+#include "tuya_ai_mqtt.h"
 
 #define EVENT_AI_CLIENT_RUN      "ai.client.run"
 #define EVENT_AI_CLIENT_CLOSE    "ai.client.close"
@@ -48,9 +49,11 @@ VOID tuya_ai_client_reg_cb(AI_BASIC_DATA_HANDLE cb);
 /**
  * @brief ai client init
  *
+ * @param[in] cb mqtt recv callback
+ *
  * @return OPRT_OK on success. Others on error, please refer to tuya_error_code.h
  */
-OPERATE_RET tuya_ai_client_init(VOID);
+OPERATE_RET tuya_ai_client_init(AI_MQTT_RECV_CB cb);
 
 /**
  * @brief is ai client ready

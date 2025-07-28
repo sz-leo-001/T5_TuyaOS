@@ -38,22 +38,10 @@ typedef union {
     AI_FILE_ATTR_BASE_T file;
 } AI_ATTR_BIZ_T;
 
-typedef enum {
-    /*audio input - llm handle - audio output*/
-    AI_WF_ASR_LLM_TTS,
-    /*audio input - llm handle - text output*/
-    AI_WF_ASR_LLM,
-    /*audio input - text output*/
-    AI_WF_ASR,
-    /*text input - llm handle - text output*/
-    AI_WF_LLM,
-    /*text input - llm handle - audio output*/
-    AI_WF_LLM_TTS
-} AI_WORK_FLOW_E;
 typedef struct {
     AI_ATTR_BASE_T attr;
-    AI_WORK_FLOW_E work_flow;
-    AI_INPUT_SEND_T biz_get[AI_MAX_SESSION_ID_NUM];
+    CHAR_T scode[AI_SOLUTION_CODE_LEN];
+    AI_INPUT_SEND_T biz_get[AI_BIZ_MAX_NUM];
     AI_OUTPUT_CBS_T output;
 } AI_AGENT_CFG_T;
 
@@ -85,4 +73,37 @@ OPERATE_RET tuya_ai_agent_event(AI_EVENT_TYPE etype, AI_PACKET_PT ptype);
  * @return OPRT_OK on success. Others on error, please refer to tuya_error_code.h
  */
 VOID tuya_ai_agent_set_attr(AI_PACKET_PT ptype, AI_ATTR_BIZ_T *attr);
+
+/**
+ * @brief ai agent create session
+ *
+ * @param[in] scode solution code
+ *
+ * @return OPRT_OK on success. Others on error, please refer to tuya_error_code.h
+ */
+OPERATE_RET tuya_ai_agent_crt_session(CHAR_T *scode);
+
+/**
+ * @brief ai agent del session
+ *
+ * @param[in] scode solution code
+ *
+ * @return OPRT_OK on success. Others on error, please refer to tuya_error_code.h
+ */
+OPERATE_RET tuya_ai_agent_del_session(CHAR_T *scode);
+
+/**
+ * @brief ai agent set solution code
+ *
+ * @param[in] scode solution code
+ *
+ */
+VOID tuya_ai_agent_set_scode(CHAR_T *scode);
+
+/**
+ * @brief ai agent get event id
+ *
+ * @return event id
+ */
+AI_EVENT_ID tuya_ai_agent_get_eid(VOID);
 #endif // __TUYA_AI_AGENT_H__

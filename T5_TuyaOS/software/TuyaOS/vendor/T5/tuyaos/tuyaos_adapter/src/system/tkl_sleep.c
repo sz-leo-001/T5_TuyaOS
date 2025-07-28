@@ -16,6 +16,14 @@
 #include "bk_uart.h"
 #include "tuya_gpio_map.h"
 
+#include "tkl_video_in.h"
+#include "tkl_video_enc.h"
+#include "tkl_display.h"
+#include "driver/media_types.h"
+
+#include "tkl_flash.h"
+#include "tkl_wakeup.h"
+
 extern void tkl_set_ll_wakeup_source(void);
 extern void bk_printf(const char *fmt, ...);
 #if CONFIG_AON_RTC
@@ -62,6 +70,95 @@ static void __pm_debug_8(void)
 #endif
 }
 
+static void tkl_sleep_param_dump(const char *tag, TKL_DS_PARAM_T *ds)
+{
+    if (tag != NULL) {
+        bk_printf("=== %s\r\n", tag);
+    }
+
+    bk_printf("magic: 0x%x\r\n", ds->magic);
+    bk_printf("entry flag: 0x%x\r\n", ds->entry_flag);
+    for (int i = 0; i < DS_MAX_CFG_ITEM; i++) {
+        if (ds->cfg[i].source == TUYA_WAKEUP_SOURCE_GPIO)
+            bk_printf("io: %d, level: %d\r\n", ds->cfg[i].wakeup_para.gpio_param.gpio_num, ds->cfg[i].wakeup_para.gpio_param.level);
+        else if (ds->cfg[i].source == TUYA_WAKEUP_SOURCE_RTC)
+            bk_printf("rtc enable, time: %d\r\n", ds->cfg[i].wakeup_para.rtc_param.ms);
+    }
+    bk_printf("sum: 0x%x\r\n", ds->sum);
+}
+
+static int tkl_sleep_param_save(void)
+{
+    int i;
+    TKL_DS_PARAM_T ds;
+
+    memset(&ds, 0, sizeof(TKL_DS_PARAM_T));
+
+    tkl_flash_read(DEEPSLEEP_PARAMETER_ADDRESS, &ds, sizeof(TKL_DS_PARAM_T));
+
+    if ((ds.magic == DS_INVALID_VALUE) &&
+        (ds.entry_flag == DS_INVALID_VALUE)) {
+        // get and write parameter, then reboot
+        uint32_t status = 0;
+
+        bk_printf("get ds cfg\r\n");
+
+        tkl_wakeup_source_get(ds.cfg, DS_MAX_CFG_ITEM, &status);
+
+        ds.magic = DEEPSLEEP_MAGIC;
+        ds.entry_flag = DS_ENTRY_FLAG;
+        ds.sum = 0;
+
+        uint8_t *tmp = (uint8_t *)&ds;
+        for (i = 0; i < sizeof(TKL_DS_PARAM_T) - 4; i++) {
+            ds.sum += tmp[i];
+        }
+
+        tkl_flash_erase(DEEPSLEEP_PARAMETER_ADDRESS, 4096);
+        tkl_flash_write(DEEPSLEEP_PARAMETER_ADDRESS, &ds, sizeof(TKL_DS_PARAM_T));
+        bk_delay(2000);
+
+        tkl_sleep_param_dump("save config && reboot", &ds);
+        tkl_system_reset();
+
+    } else {
+        bk_printf("wrong parameter: 0x%x, 0x%x\r\n", ds.magic, ds.entry_flag);
+        return -1;
+    }
+}
+
+int tkl_sleep_param_check_and_set(void)
+{
+    int i;
+    TKL_DS_PARAM_T ds;
+
+    memset(&ds, 0, sizeof(TKL_DS_PARAM_T));
+
+    tkl_flash_read(DEEPSLEEP_PARAMETER_ADDRESS, &ds, sizeof(TKL_DS_PARAM_T));
+
+    if ((ds.magic == DEEPSLEEP_MAGIC) &&
+            (ds.entry_flag == DS_ENTRY_FLAG)) {
+        // config wakeup source, then entry deepsleep
+        for (i = 0; i < DS_MAX_CFG_ITEM; i++) {
+            if ((ds.cfg[i].source == TUYA_WAKEUP_SOURCE_GPIO) || (ds.cfg[i].source == TUYA_WAKEUP_SOURCE_RTC)) {
+                tkl_wakeup_source_set(&ds.cfg[i]);
+            }
+        }
+
+        // clean
+        tkl_flash_erase(DEEPSLEEP_PARAMETER_ADDRESS, 4096);
+
+        tkl_sleep_param_dump("entry ds ...", &ds);
+
+        __pm_debug_8();
+        __asm volatile ( "dsb" ::: "memory" );
+        __asm volatile ( "isb" );
+        bk_pm_sleep_mode_set(PM_MODE_DEEP_SLEEP);
+    } else {
+        bk_printf("parameter: 0x%x, 0x%x\r\n", ds.magic, ds.entry_flag);
+        return -1;
+    }
+}
 /*******************************************************************/
 
 /**
@@ -98,11 +195,9 @@ OPERATE_RET tkl_cpu_sleep_mode_set(BOOL_T enable, TUYA_CPU_SLEEP_MODE_E mode)
         if(enable) {
             // PM_MODE_DEEP_SLEEP
             bk_printf("prepare to deepsleep\r\n");
-
-            __pm_debug_8();
-
-            // 4. set deepsleep mode
-            bk_pm_sleep_mode_set(PM_MODE_DEEP_SLEEP);
+#if CONFIG_CPU_INDEX == 0
+            tkl_sleep_param_save();
+#endif
         }
     } else {
         return OPRT_OS_ADAPTER_CPU_LPMODE_SET_FAILED;

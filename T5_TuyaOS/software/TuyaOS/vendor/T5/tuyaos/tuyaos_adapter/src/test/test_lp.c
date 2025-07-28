@@ -18,6 +18,10 @@
 #include "tkl_audio.h"
 #include "FreeRTOS.h"
 #include "task.h"
+#include "tkl_video_in.h"
+#include "tkl_video_enc.h"
+#include "tkl_display.h"
+#include "driver/media_types.h"
 TaskHandle_t __thread_handle = NULL;
 TKL_SEM_HANDLE __test_sem;
 static void __test_wakeup_func(void *arg)
@@ -47,17 +51,28 @@ static void __set_test_wakeup_source(uint32_t type, uint32_t param)
     TUYA_WAKEUP_SOURCE_BASE_CFG_T cfg;
     if (type == 2) {
         bk_printf("wakeup gpio mode\r\n");
-        TUYA_GPIO_IRQ_T irq_cfg;
-        irq_cfg.mode = TUYA_GPIO_IRQ_RISE;
-        irq_cfg.cb = __pm_gpio_callback;
-        irq_cfg.arg = (void *)12;
-        tkl_gpio_irq_init(12, &irq_cfg);
+#define TEST_DS_GPIO    4
+        TUYA_GPIO_BASE_CFG_T io_cfg;
+        io_cfg.direct = TUYA_GPIO_INPUT;
+        io_cfg.mode = TUYA_GPIO_FLOATING;
+        io_cfg.level = TUYA_GPIO_LEVEL_LOW;
+        tkl_gpio_init(TEST_DS_GPIO, &io_cfg);
 
-        if (__thread_handle == NULL)
-            xTaskCreate(__test_wakeup_func, "test_func", 1024, NULL, 6, (TaskHandle_t * const )&__thread_handle);
+#if 0
+        TUYA_GPIO_IRQ_T irq_cfg;
+        irq_cfg.mode = TUYA_GPIO_IRQ_HIGH;
+        // irq_cfg.cb = __pm_gpio_callback;
+        // irq_cfg.arg = (void *)TEST_DS_GPIO;
+        irq_cfg.cb = NULL;
+        irq_cfg.arg = 0;
+        tkl_gpio_irq_init(TEST_DS_GPIO, &irq_cfg);
+
+//        if (__thread_handle == NULL)
+//            xTaskCreate(__test_wakeup_func, "test_func", 1024, NULL, 6, (TaskHandle_t * const )&__thread_handle);
+#endif
 
         cfg.source = TUYA_WAKEUP_SOURCE_GPIO;
-        cfg.wakeup_para.gpio_param.gpio_num = 12;
+        cfg.wakeup_para.gpio_param.gpio_num = TEST_DS_GPIO;
         cfg.wakeup_para.gpio_param.level = TUYA_GPIO_WAKEUP_RISE;
     } else if (type == 1) {
         bk_printf("wakeup rtc mode\r\n");
@@ -99,12 +114,12 @@ void cli_lp_test_cmd(char *pcWriteBuffer, int xWriteBufferLen, int argc, char **
         goto error;
     }
 
-    tkl_wifi_set_lp_mode(1, 10);
-    tkl_hci_deinit();
-
     if (!os_strcmp(argv[1], "deepsleep")) {
+        bk_printf("\r\ncall ds\r\n");
         tkl_cpu_sleep_mode_set(1, TUYA_CPU_DEEP_SLEEP);
     } else if (!os_strcmp(argv[1], "sleep")) {
+        tkl_wifi_set_lp_mode(1, 10);
+        tkl_hci_deinit();
         tkl_cpu_sleep_mode_set(1, TUYA_CPU_SLEEP);
     }
 

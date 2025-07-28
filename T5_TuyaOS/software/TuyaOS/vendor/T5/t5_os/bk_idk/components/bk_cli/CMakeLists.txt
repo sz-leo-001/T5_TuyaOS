@@ -394,6 +394,10 @@ if (CONFIG_SCR)
 	list(APPEND srcs cli_scr.c)
 endif()
 
+if (CONFIG_BK_MODEM)
+	list(APPEND srcs cli_modem.c)
+endif()
+
 if (CONFIG_JPEG_SW_ENCODER_TEST)
 	list(APPEND srcs cli_jpeg_sw_enc.c)
 endif()

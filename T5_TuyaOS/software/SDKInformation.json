@@ -1,21 +1,21 @@
 {
-    "OsVersion": "3.12.12",
+    "OsVersion": "3.12.14",
     "SDKType": "1",
     "package": {
         "MainPackage": {
-            "Name": "tuyaos-ai_3.12.12_T5_T5AI_0.0.41.tar.gz"
+            "Name": "tuyaos-ai_3.12.14_T5_T5AI_0.0.47.tar.gz"
         },
         "Packages": []
     },
-    "toolchain_pack_url": "https://airtake-public-data-1254153901.cos.ap-shanghai.myqcloud.com/smart/embed/pruduct/T5_0.0.41.zip",
+    "toolchain_pack_url": "https://airtake-public-data-1254153901.cos.ap-shanghai.myqcloud.com/smart/embed/pruduct/T5_0.0.47.zip",
     "AblityValue": {
         "EmbAbt_ENABLE_BT_NETCFG": "true",
         "EmbAbt_ENABLE_WIFI_PEGASUS": "false",
         "EmbAbt_ENABLE_WIFI_FFS": "false",
-        "EmbAbt_ENABLE_WIFI_QRCODE": "true",
+        "EmbAbt_ENABLE_WIFI_QRCODE": "false",
         "EmbAbt_ENABLE_QRCODE_ACTIVE": "true",
         "EmbAbt_ENABLE_BT_SERVICE": "true",
-        "EmbAbt_ENABLE_BT_ACTIVE": "false",
+        "EmbAbt_ENABLE_BT_ACTIVE": "true",
         "EmbAbt_ENABLE_TUYA_LAN": "true",
         "EmbAbt_ENABLE_BT_CTRL": "true",
         "EmbAbt_ENABLE_WIFI_FFC": "false",
@@ -42,7 +42,7 @@
         "EmbAbt_ENABLE_IPv6": "false",
         "EmbAbt_TUYA_SECURITY_LEVEL": "TUYA_SECURITY_LEVEL_1",
         "EmbAbt_ENABLE_MSS": "false",
-        "EmbAbt_ENABLE_WIFI_COUNTRY_CODE_V2": "false",
+        "EmbAbt_ENABLE_WIFI_COUNTRY_CODE_V2": "true",
         "EmbAbt_ENABLE_AI_TEXT": "true",
         "EmbAbt_ENABLE_AI_IMAGE": "true",
         "EmbAbt_ENABLE_AI_AUDIO": "true",
