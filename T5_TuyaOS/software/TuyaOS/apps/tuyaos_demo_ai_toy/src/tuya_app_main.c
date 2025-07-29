@@ -50,7 +50,7 @@
 ************************macro define************************
 ***********************************************************/
 
-#define PID         "zbwbmdyemfa4ipkw"      // TUYA T5AI-EVB xiaozhi box
+#define PID         "7ybwkhuhcrigju0b"      // TUYA T5AI-EVB xiaozhi box
 // #define PID         "zbwbmdyemfa4ipkw"      // AI-Chat Multi-Mode PID
 // #define PID         "yr4ybissxrezmu2u"      // AI-Chat Demo PID
 // #define PID 		   "a3gahyytd3g8oatg"    // T5AI_BOARD_CELLULAR 
@@ -508,7 +508,6 @@ OPERATE_RET __soc_device_init(VOID_T)
 #endif
 
     tuya_ble_enable_debug(false);
-    app_key_init(BM_T5_KEY_PIN);
     /* AI toy initialization */
     TUYA_CALL_ERR_RETURN(log_seq_set_enable(FALSE));    // disable log sequence, 减少flash写入操作
     TUYA_CALL_ERR_RETURN(ty_ai_toy_init(&ai_toy_cfg));
@@ -661,9 +660,10 @@ INT_T main(INT_T argc, CHAR_T **argv)
 VOID_T tuya_app_main(VOID)
 #endif
 {
+    bm_dev_init();
+    app_key_init(BM_T5_KEY_PIN);
     extern VOID_T tkl_system_psram_malloc_force_set(BOOL_T enable);
     tkl_system_psram_malloc_force_set(TRUE);
-    bm_dev_init();
 
     THREAD_CFG_T thrd_param = {4096, THREAD_PRIO_2, "tuya_app_main"};
     tal_thread_create_and_start(&ty_app_thread, NULL, NULL, tuya_app_thread, NULL, &thrd_param);

@@ -70,12 +70,14 @@ extern "C" {
 #define BM_RK_POWER_EN          TUYA_GPIO_NUM_22
 
 #define BM_T5_KEY_PIN          TUYA_GPIO_NUM_23
+#define BM_TOUCH_CFG_PIN       TUYA_GPIO_NUM_19
+
 #define BM_T5_POWER_PIN        TUYA_GPIO_NUM_18
 #define LONE_PRESS_TIME         3000 // long press time, uint: ms
 
 #if defined(BM_T5AI_BOARD) && BM_T5AI_BOARD == 1
 #define TY_AI_TOY_CFG_DEFAULT { \
-    .audio_trigger_pin = TUYA_GPIO_NUM_23, \
+    .audio_trigger_pin = BM_T5_KEY_PIN, \
     .spk_en_pin = TUYA_GPIO_NUM_27, \
     .led_pin = TUYA_GPIO_NUM_8, \
     .trigger_mode = TY_AI_DEFAULT_CHAT_MODE, \

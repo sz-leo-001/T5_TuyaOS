@@ -261,8 +261,7 @@ STATIC OPERATE_RET _network_status_get(TY_AI_NET_STATUS_E *status)
     return OPRT_OK;
 }
 
-
-STATIC VOID ai_toy_key_process(UINT_T port, PUSH_KEY_TYPE_E type, INT_T cnt) 
+STATIC VOID ai_toy_touch_process(UINT_T port, PUSH_KEY_TYPE_E type, INT_T cnt) 
 {
     static char *keystr[] = {
         "NORMAL_KEY",
@@ -274,24 +273,16 @@ STATIC VOID ai_toy_key_process(UINT_T port, PUSH_KEY_TYPE_E type, INT_T cnt)
     };
 
 
-    TAL_PR_DEBUG("[%s %d]--------------key process type: %s, %d", __func__, __LINE__, keystr[type], cnt);
+    TAL_PR_DEBUG("[%s %d]-------%d-------key process type: %s, %d", __func__, __LINE__,port, keystr[type], cnt);
 
     OPERATE_RET rt = OPRT_OK;
     if (s_ai_toy->lp_stat == TRUE) {
         // exit keep-alive status
         rt = tal_cpu_lp_disable();
         rt |= tal_wifi_lp_disable();
-        
-        // close LCD
-        tkl_disp_set_brightness(NULL, 100);
 
         // close PA
         tkl_gpio_write(s_ai_toy->cfg.spk_en_pin, TUYA_GPIO_LEVEL_HIGH);
-
-        // close battery report
-        #if defined(TUYA_AI_TOY_BATTERY_ENABLE) && (TUYA_AI_TOY_BATTERY_ENABLE == 1)
-        tuya_ai_toy_battery_init();
-        #endif        
 
         s_ai_toy->lp_stat = FALSE;
         TAL_PR_DEBUG("tal_cpu_lp_disable rt=%d", rt);        
@@ -302,9 +293,9 @@ STATIC VOID ai_toy_key_process(UINT_T port, PUSH_KEY_TYPE_E type, INT_T cnt)
     get_wf_gw_nw_status(&cur_nw_stat);
     if (cur_nw_stat == STAT_UNPROVISION_AP_STA_UNCFG) {
         ty_ai_toy_alert(TOY_ALERT_TYPE_NETWORK_CFG, TRUE);
-        #ifdef ENABLE_TUYA_UI   
+    #ifdef ENABLE_TUYA_UI   
         tuya_ai_display_msg(NULL, 0, TY_DISPLAY_TP_STAT_NETCFG);
-        #endif
+    #endif
         return;
     }
 
@@ -318,24 +309,26 @@ STATIC VOID ai_toy_key_process(UINT_T port, PUSH_KEY_TYPE_E type, INT_T cnt)
         case DOUBLE_CLICK_KEY: {
             audio_recorder_mode_t mode = audio_recorder_mode_get();
             mode = (mode + 1) % AUDIO_RECODER_MODE_MAX;
-    		if (mode == AUDIO_RECODER_MODE_KEY_HOLD)
-    		{
-    		    mode = AUDIO_RECODER_MODE_KEY_ONCE;
-    		}
-            audio_recorder_mode_set(mode);	
+            if (mode == AUDIO_RECODER_MODE_KEY_HOLD)
+            {
+                mode = AUDIO_RECODER_MODE_KEY_ONCE;
+            }
+            audio_recorder_mode_set(mode);  
             TAL_PR_DEBUG("audio_recorder mode %d", mode);
             CHAR_T buf[32] = {0};
             snprintf(buf, sizeof(buf), "{\"wakeup\": %d}", mode);
             int ret = wd_user_param_write((CONST BYTE_T *)buf, strlen(buf));
-            //TAL_PR_DEBUG("wakeup mode param write = %d",ret);		
+            //TAL_PR_DEBUG("wakeup mode param write = %d",ret);     
         } break;
 
     case LONG_KEY: {
-        //! 注释后，支持长按说话录音打断当前会话
-        // if (AI_TOY_IDLE == s_ai_toy->state) {
+            //! 注释后，支持长按说话录音打断当前会话
+    // if (AI_TOY_IDLE == s_ai_toy->state) {
+        TAL_PR_DEBUG("[%s %d]------------------long touch", __func__, __LINE__);
         audio_recorder_key_vad_set(1);
         ai_toy_state_update(s_ai_toy, AI_TOY_LISTEN);
-        // }
+    // }
+
     } break;
      
     case RELEASE_KEY: {
@@ -343,9 +336,30 @@ STATIC VOID ai_toy_key_process(UINT_T port, PUSH_KEY_TYPE_E type, INT_T cnt)
            audio_recorder_key_vad_set(0);
         // }
     } break;
-        case TRIPLE_CLICK_KEY: {
-            tuya_iot_wf_gw_reset();
-        } break;
+    }
+}
+
+STATIC VOID ai_toy_key_process(UINT_T port, PUSH_KEY_TYPE_E type, INT_T cnt) 
+{
+    static char *keystr[] = {
+        "NORMAL_KEY",
+        "SEQ_KEY",
+        "LONG_KEY",
+        "RELEASE_KEY",
+        "DOUBLE_CLICK_KEY",
+        "TRIPLE_CLICK_KEY",
+    };
+
+
+    TAL_PR_DEBUG("[%s %d]-------%d-------key process type: %s, %d", __func__, __LINE__,port, keystr[type], cnt);
+
+    OPERATE_RET rt = OPRT_OK;
+
+    if(type == LONG_KEY) {
+        TUYA_CALL_ERR_LOG(tkl_gpio_write(BM_T5_POWER_PIN, TUYA_GPIO_LEVEL_LOW));
+        TAL_PR_DEBUG("[%s %d]---------------关机",__func__, __LINE__);
+    } else if (type == TRIPLE_CLICK_KEY) {
+        tuya_iot_wf_gw_reset();
     }
 }
 
@@ -868,6 +882,7 @@ OPERATE_RET ty_ai_toy_hardware_init(TY_AI_TOY_T *ai_toy, TY_AI_TOY_CFG_T *cfg)
     // save configure
     memcpy(&ai_toy->cfg, cfg, sizeof(TY_AI_TOY_CFG_T));
 
+    key_init(NULL, 0, 20);
     // init gpio
     TUYA_GPIO_BASE_CFG_T key_cfg = {
         .mode = TUYA_GPIO_PULLUP,
@@ -883,9 +898,23 @@ OPERATE_RET ty_ai_toy_hardware_init(TY_AI_TOY_T *ai_toy, TY_AI_TOY_CFG_T *cfg)
     trigger_pin.long_key_time       = LONG_KEY_TIME;
     trigger_pin.seq_key_detect_time = 200;
     trigger_pin.call_back           = ai_toy_key_process;
-    key_init(NULL, 0, 20);
     reg_proc_key(&trigger_pin);
     TUYA_CALL_ERR_LOG(tkl_gpio_irq_enable(cfg->audio_trigger_pin));
+
+    TUYA_GPIO_BASE_CFG_T touch_cfg = {
+        .mode = TUYA_GPIO_PULLUP,
+        .direct = TUYA_GPIO_INPUT,
+        .level = TUYA_GPIO_LEVEL_HIGH
+    };
+    TUYA_CALL_ERR_LOG(tkl_gpio_init(BM_TOUCH_CFG_PIN, &touch_cfg));
+    trigger_pin.port                = BM_TOUCH_CFG_PIN;
+    trigger_pin.low_level_detect    = TRUE;
+    trigger_pin.lp_tp               = LP_ONCE_TRIG;
+    trigger_pin.long_key_time       = LONG_KEY_TIME;
+    trigger_pin.seq_key_detect_time = 200;
+    trigger_pin.call_back           = ai_toy_touch_process;
+    reg_proc_key(&trigger_pin);
+    TUYA_CALL_ERR_LOG(tkl_gpio_irq_enable(BM_TOUCH_CFG_PIN));
 
     //! led init
     tuya_create_led_handle(cfg->led_pin, OL_HIGH, &s_ai_toy_led);
