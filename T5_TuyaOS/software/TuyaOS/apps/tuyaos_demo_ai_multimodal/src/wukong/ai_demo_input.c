@@ -450,9 +450,9 @@ static OPERATE_RET __ai_video_uvc_init(void)
     ext_conf.camera.fmt = TKL_CODEC_VIDEO_MJPEG;
     ext_conf.camera.power_pin = TUYA_GPIO_NUM_28;
     ext_conf.camera.active_level = TUYA_GPIO_LEVEL_HIGH;
-    vi_config.isp.width = 800;
+    vi_config.isp.width = 640;
     vi_config.isp.height = 480;
-    vi_config.isp.fps = 15;
+    vi_config.isp.fps = 30;
     vi_config.pdata = &ext_conf;
     tkl_vi_init(&vi_config, 0);
 
