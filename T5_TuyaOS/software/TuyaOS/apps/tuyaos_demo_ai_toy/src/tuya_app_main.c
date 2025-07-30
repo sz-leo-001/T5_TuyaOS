@@ -523,8 +523,6 @@ STATIC VOID_T bm_dev_init()
         .direct = TUYA_GPIO_OUTPUT,
         .level = TUYA_GPIO_LEVEL_NONE
     };
-    TUYA_CALL_ERR_LOG(tkl_gpio_init(BM_T5_POWER_PIN, &bm_rk_t5_cfg));
-    TUYA_CALL_ERR_LOG(tkl_gpio_write(BM_T5_POWER_PIN, TUYA_GPIO_LEVEL_HIGH));
     TUYA_CALL_ERR_LOG(tkl_gpio_init(BM_BT_POWER_EN, &bm_rk_t5_cfg));
     TUYA_CALL_ERR_LOG(tkl_gpio_init(BM_T5_CAMERA_EN, &bm_rk_t5_cfg));
     TUYA_CALL_ERR_LOG(tkl_gpio_init(BM_RK_POWER_EN, &bm_rk_t5_cfg));
@@ -660,8 +658,6 @@ INT_T main(INT_T argc, CHAR_T **argv)
 VOID_T tuya_app_main(VOID)
 #endif
 {
-    bm_dev_init();
-    app_key_init(BM_T5_KEY_PIN);
     extern VOID_T tkl_system_psram_malloc_force_set(BOOL_T enable);
     tkl_system_psram_malloc_force_set(TRUE);
 

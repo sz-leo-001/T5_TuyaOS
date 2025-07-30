@@ -19,6 +19,8 @@ extern VOID_T tkl_system_sleep(CONST UINT_T num_ms);
 #include "tkl_system.h"
 #include "tkl_watchdog.h"
 #include "driver/wdt.h"
+#include "tkl_gpio.h"
+
 TaskHandle_t __wdg_handle;
 static void __feed_wdg(void *arg)
 {
@@ -30,6 +32,89 @@ static void __feed_wdg(void *arg)
         tkl_watchdog_refresh();
         tkl_system_sleep(WDT_TIME / 2);
     }
+}
+
+static void bm_power_detection_key()
+{
+    OPERATE_RET rt = OPRT_OK;
+    TUYA_GPIO_BASE_CFG_T bm_t5_power_cfg = {
+        .mode = TUYA_GPIO_PUSH_PULL,  // 修改为推挽输出
+        .direct = TUYA_GPIO_OUTPUT,
+        .level = TUYA_GPIO_LEVEL_NONE
+    };
+    tkl_gpio_init(TUYA_GPIO_NUM_18, &bm_t5_power_cfg);
+    tkl_gpio_write(TUYA_GPIO_NUM_18, TUYA_GPIO_LEVEL_HIGH);
+
+    /* init key gpio */
+    TUYA_GPIO_BASE_CFG_T key_cfg = {
+        .mode = TUYA_GPIO_PULLUP,
+        .direct = TUYA_GPIO_INPUT,
+        .level = TUYA_GPIO_LEVEL_HIGH
+    };
+    tkl_gpio_init(TUYA_GPIO_NUM_23, &key_cfg);
+
+    TUYA_GPIO_LEVEL_E read_level = TUYA_GPIO_LEVEL_HIGH;
+    UINT32_T time_start = 0, timer_end = 0;
+    UINT32_T key_flag = 0;
+
+    for (;;) {
+        tkl_gpio_read(TUYA_GPIO_NUM_23, &read_level);
+
+        if (TUYA_GPIO_LEVEL_LOW == read_level) {
+            tal_system_sleep(5);
+            tkl_gpio_read(TUYA_GPIO_NUM_23, &read_level);
+            if (TUYA_GPIO_LEVEL_LOW != read_level) {
+                key_flag = 1;
+                tal_system_sleep(5);
+                continue; // jitter
+            }
+            
+            time_start = tal_system_get_millisecond();
+            bk_printf("[%s %d]---------------检测到按键按下\r\n", __func__, __LINE__);
+            
+            while (TUYA_GPIO_LEVEL_LOW == read_level) {
+                tal_system_sleep(30);
+                tkl_gpio_read(TUYA_GPIO_NUM_23, &read_level);
+                timer_end = tal_system_get_millisecond();
+                
+                if (timer_end - time_start >= 5000) {
+                    bk_printf("[%s %d]---------------长按超时，退出检测\r\n", __func__, __LINE__);
+                    goto EXIT_DETECTION;
+                }
+            }
+            
+            if (timer_end - time_start < 3000) {
+                bk_printf("[%s %d]---------------短按（<3s），执行关机逻辑\r\n", __func__, __LINE__);
+                tkl_gpio_write(TUYA_GPIO_NUM_18, TUYA_GPIO_LEVEL_LOW);
+                goto EXIT_DETECTION;
+            } else {
+                bk_printf("[%s %d]---------------长按（>=3s），开机成功\r\n", __func__, __LINE__);
+                goto EXIT_DETECTION;
+            }
+        } else if (key_flag == 0) {
+            bk_printf("[%s %d]---------------引脚为高电平，重启成功\r\n", __func__, __LINE__);
+            goto EXIT_DETECTION;
+        } else {
+            bk_printf("[%s %d]---------------检测到短按，执行关机逻辑\r\n", __func__, __LINE__);
+            tkl_gpio_write(TUYA_GPIO_NUM_18, TUYA_GPIO_LEVEL_LOW);
+            goto EXIT_DETECTION;
+        }
+    }
+
+EXIT_DETECTION:
+    /* 关键步骤：彻底释放GPIO资源 */
+    tkl_gpio_irq_disable(TUYA_GPIO_NUM_23);
+    // 2. 重置GPIO配置为默认状态
+    key_cfg.mode = TUYA_GPIO_FLOATING;     // 浮空模式
+    key_cfg.direct = TUYA_GPIO_INPUT;      // 输入方向
+    key_cfg.level = TUYA_GPIO_LEVEL_HIGH;  // 默认高电平
+    tkl_gpio_init(TUYA_GPIO_NUM_23, &key_cfg);
+    
+    // 3. 最后释放GPIO
+    tkl_gpio_deinit(TUYA_GPIO_NUM_23);
+    
+    bk_printf("[%s %d]---------------开机检测完成，GPIO资源已释放\r\n", __func__, __LINE__);
+    return;
 }
 
 #if (CONFIG_SYS_CPU0)
@@ -59,6 +144,7 @@ void user_app_main(void)
 int main(void)
 {
 #if (CONFIG_SYS_CPU0)
+    bm_power_detection_key();
     bk_printf("-------- left heap: %d, reset reason: %x\r\n",
             xPortGetFreeHeapSize(), bk_misc_get_reset_reason() & 0xFF);
     extern int tuya_upgrade_main(void);
