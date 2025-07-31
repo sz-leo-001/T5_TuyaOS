@@ -28,7 +28,7 @@ extern "C" {
 #include "tuya_ai_toy.h"
 
 #ifndef TY_SPK_DEFAULT_VOL
-#define TY_SPK_DEFAULT_VOL 70
+#define TY_SPK_DEFAULT_VOL 100
 #endif
 
 // default language type: 0: chinese, 1: english
@@ -39,7 +39,7 @@ extern "C" {
 
 // default lowpower mode, default is deepsleep, use audio trigger pin as wakeup pin 
 // if dont need spport lowpower mode, remove this macro.
-// #define TY_AI_DEFAULT_LOWP_MODE TUYA_CPU_DEEP_SLEEP
+#define TY_AI_DEFAULT_LOWP_MODE TUYA_CPU_SLEEP
 
 // enable ai monitor, default not support, the tool not ready now
 #define ENABLE_APP_AI_MONITOR 0
@@ -50,6 +50,9 @@ extern "C" {
 // enable ai audio analysis
 #define ENABLE_AUDIO_ANALYSIS 0
 
+#define BM_T5AI_BOARD               1
+#define BM_RMS_VOLUME               0
+
 /**
  * @brief Firmware info
  *
@@ -57,7 +60,6 @@ extern "C" {
 #define GFW_FIRMWARE_KEY_TY "keyemx4vfwsx58ud"
 #define GFW_FIRMWARE_KEY "keyfqaeurftaekfg"
 
-#define BM_T5AI_BOARD               1
 #if defined(T5AI_BOARD) && T5AI_BOARD == 1
 #define LCD_DEV_NAME     "ili9488"
 #define LCD_WIDTH        320

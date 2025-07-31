@@ -6,6 +6,20 @@
 #include "tuya_speaker_service.h"
 #include "tal_log.h"
 #include "tuya_device_cfg.h"
+#include <math.h>
+#include <float.h>  // 为 FLT_MAX 提供定义
+
+#include <float.h>
+#include <math.h>
+
+#if defined(BM_RMS_VOLUME) && (BM_RMS_VOLUME == 1)
+#define INT16_MAX_ABS 32768.0f
+// 添加CLAMP宏定义，用于限制数值在指定范围内
+#ifndef CLAMP
+#define CLAMP(x, min, max) (((x) < (min)) ? (min) : ((x) > (max)) ? (max) : (x))
+#endif
+static int bm_tts_volume = 0;
+#endif
 
 //!  video
 #define MAX_INPUT_RINGBUG_SIZE          (128*1024)
@@ -13,7 +27,6 @@
 #define LLM_IDLE_TIMEOUT                (30 * 1000)
 #define LLM_TTS_TIMEOUT                 (10 * 1000)
 #define LLM_ASR_TIMEOUT                 (15 * 1000)
-
 
 STATIC VOID ai_proc_asr_timeout(TIMER_ID timer_id, VOID_T *arg)
 {
@@ -131,7 +144,6 @@ STATIC OPERATE_RET ai_proc_skill_process(ty_ai_proc_t *llm, AI_CHAT_SKILL_T *ski
     return OPRT_NOT_SUPPORTED;
 }
 
-
 static int ai_proc_event_cb(TUYA_SPEAKER_SERVICE_EVENT_INFO_S *info, VOID *user_data)
 {
     ty_ai_proc_t *llm = (ty_ai_proc_t *)user_data;
@@ -232,6 +244,72 @@ static int ai_proc_event_cb(TUYA_SPEAKER_SERVICE_EVENT_INFO_S *info, VOID *user_
     return 0;
 }
 
+#if defined(BM_RMS_VOLUME) && (BM_RMS_VOLUME == 1)
+// 计算音频帧的 RMS 音量
+static float compute_rms_volume(const int16_t* samples, size_t num_samples) {
+    if (samples == NULL || num_samples == 0) return 0.0f;
+
+    double sum_squares = 0.0;
+    for (size_t i = 0; i < num_samples; ++i) {
+        sum_squares += (double)samples[i] * samples[i];
+    }
+
+    double mean_square = sum_squares / num_samples;
+    return (float)sqrt(mean_square);
+}
+
+static int map_volume_from_rms(float rms, int min_vol, int max_vol) {
+    static float noise_floor = 30.0f;         // 保持低噪声底限，避免压制小声音
+    static bool initialized = false;
+    static int last_volume = 0;
+    static uint32_t frame_count = 0;
+
+    // 初始化逻辑：稳定噪声底限
+    if (!initialized) {
+        noise_floor = fminf(noise_floor, rms);
+        frame_count++;
+        if (frame_count >= 3) {
+            noise_floor = fminf(noise_floor * 1.2f, 30.0f);
+            initialized = true;
+        }
+        return min_vol;
+    }
+
+    // 静音判断：严格区分静音与低音量
+    if (rms < noise_floor) {
+        last_volume = 0;
+        return 0;
+    }
+
+    // 分段映射：重点增强小声音和中高音量斜率
+    int raw_volume;
+    if (rms <= 4000.0f) {  // 小声音区间：4000 RMS对应35级（提升目标）
+        raw_volume = (int)((rms / 4000.0f) * 35.0f);  // 斜率增强（原30级→35级）
+        raw_volume = CLAMP(raw_volume, 0, 35);
+    } else if (rms <= 8500.0f) {  // 中声音区间：上限从9000→8500，斜率更陡
+        // 4000→35级，8500→90级（每1000 RMS提升约12.9级，原12级）
+        raw_volume = 35 + (int)((rms - 4000.0f) / (8500.0f - 4000.0f) * 55.0f);
+        raw_volume = CLAMP(raw_volume, 35, 90);
+    } else {  // 大声音区间：8500→90级，12000→100级
+        raw_volume = 90 + (int)((rms - 8500.0f) / (12000.0f - 8500.0f) * 10.0f);
+        raw_volume = CLAMP(raw_volume, 90, 100);
+    }
+
+    // 平滑处理：最大化响应速度
+    float smooth_alpha;
+    if (rms > 6000.0f) {
+        smooth_alpha = 0.99f;  // 大声音：几乎实时响应
+    } else if (rms > 4000.0f) {
+        smooth_alpha = 0.97f;  // 中声音：快速跟进
+    } else {
+        smooth_alpha = 0.95f;  // 小声音：显著减少滞后（原0.90提升）
+    }
+    int smoothed_volume = (int)(smooth_alpha * raw_volume + (1.0f - smooth_alpha) * last_volume);
+    last_volume = smoothed_volume;
+
+    return CLAMP(smoothed_volume, min_vol, max_vol);
+}
+#endif
 
 static int ai_proc_audio_process(ty_ai_proc_t *llm,  ai_proc_msg_t *msg)
 {
@@ -275,10 +353,32 @@ static int ai_proc_audio_process(ty_ai_proc_t *llm,  ai_proc_msg_t *msg)
 
     if ((llm->status & AI_PROC_AUDIO) && msg->data && msg->datalen) {
         TUYA_CALL_ERR_RETURN(tuya_ai_chat_proto_upload_data(AI_STREAM_ING, msg->data, msg->datalen));
+
+#if defined(BM_RMS_VOLUME) && BM_RMS_VOLUME == 1
+        // 1. 计算样本数量
+        size_t num_samples = msg->datalen / 2;
+        
+        // 2. 临时转换并计算音量
+        int16_t* samples_int16 = (int16_t*)malloc(num_samples * sizeof(int16_t));
+        if (samples_int16) {
+            for (size_t i = 0; i < num_samples; i++) {
+                samples_int16[i] = (int16_t)msg->data[i*2] | ((int16_t)msg->data[i*2+1] << 8);
+            }
+            // 3. 计算并映射音量
+            float rms = compute_rms_volume(samples_int16, num_samples);
+            int volume = map_volume_from_rms(rms, 0, 100);
+            if (bm_tts_volume < volume)
+                bm_tts_volume = volume;
+            // 4. 使用音量信息（例如记录日志或控制其他逻辑）
+            TAL_PR_DEBUG("-----数据长度%d,rms:%f------当前音量等级: %d", num_samples, rms, volume);
+            
+            free(samples_int16);
+        }
+#endif
+
     }
 
     tal_sw_timer_start(llm->asr_timer, LLM_ASR_TIMEOUT, TAL_TIMER_ONCE);
-
     return OPRT_OK;
 }
 
@@ -398,7 +498,11 @@ STATIC VOID ty_ai_proc_task(void* arg)
             break;
 
         case AI_PROC_FINSH_EVENT:
-            TAL_PR_NOTICE("AI_PROC_FINSH_EVENT, %d", llm->status);
+#if defined(BM_RMS_VOLUME) && BM_RMS_VOLUME == 1
+            TAL_PR_NOTICE("---------------AI_PROC_FINSH_EVENT, %d,%d", llm->status,bm_tts_volume);
+            tkl_ao_set_vol(TKL_AUDIO_TYPE_BOARD, TKL_AO_0, NULL, bm_tts_volume);
+            bm_tts_volume = 0;
+#endif
             ai_proc_finsh_process(llm);
             break;
 
