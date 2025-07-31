@@ -129,10 +129,7 @@ int ai_toy_state_update(TY_AI_TOY_T *toy, uint8_t state)
 
     TAL_PR_DEBUG("ai_toy stat change: %s -> %s", toy_state_str[toy->state], toy_state_str[state]);
     toy->state = state;
-    //! lcd update
-#ifdef ENABLE_TUYA_UI    
-    tuya_ai_display_msg(&state, 1, TY_DISPLAY_TP_CHAT_STAT);
-#endif
+
     // start idle timer, when listen status keep in listen but no vad more than TOY_IDLE_TIMEOUT, changeback to AI_TOY_IDLE
     if (AI_TOY_LISTEN == toy->state) {
         tal_sw_timer_start(toy->idle_timer, TOY_IDLE_TIMEOUT, TAL_TIMER_ONCE);
@@ -293,9 +290,6 @@ STATIC VOID ai_toy_touch_process(UINT_T port, PUSH_KEY_TYPE_E type, INT_T cnt)
     get_wf_gw_nw_status(&cur_nw_stat);
     if (cur_nw_stat == STAT_UNPROVISION_AP_STA_UNCFG) {
         ty_ai_toy_alert(TOY_ALERT_TYPE_NETWORK_CFG, TRUE);
-    #ifdef ENABLE_TUYA_UI   
-        tuya_ai_display_msg(NULL, 0, TY_DISPLAY_TP_STAT_NETCFG);
-    #endif
         return;
     }
 
@@ -514,21 +508,6 @@ STATIC VOID ai_toy_text_stream_dump(int type, UCHAR_T *data, INT_T len)
         break;
     }
 }
-
-STATIC VOID ai_toy_text_display(int type, UCHAR_T *data, INT_T len)
-{
-    ai_toy_text_stream_dump(type, data, len);
-
-    static char  ai_text[512];
-    static int   ai_text_len = 0;
-    memcpy(ai_text, data, len);
-    ai_text_len = len;
-    #ifdef ENABLE_TUYA_UI   
-    tuya_ai_display_msg(ai_text, ai_text_len, TY_DISPLAY_TP_AI_CHAT);
-    #endif
-}
-
-
 
 static int ai_toy_proc_output_cb(ai_proc_msg_t *msg,  void *user_data)
 {
@@ -942,6 +921,7 @@ OPERATE_RET ty_ai_toy_hardware_init(TY_AI_TOY_T *ai_toy, TY_AI_TOY_CFG_T *cfg)
     audio_recorder_init(&audio_cfg);
 
     tkl_ao_set_vol(TKL_AUDIO_TYPE_BOARD, TKL_AO_0, NULL, ai_toy->volume);
+    tkl_ai_set_vol(TKL_AUDIO_TYPE_BOARD, 0, 45);
 #if defined(ENABLE_AUDIO_ANALYSIS) && (ENABLE_AUDIO_ANALYSIS == 1)
     tkl_audio_test_init(__audio_test_cb, NULL);
     TAL_PR_NOTICE(">>> audio test init <<<");
@@ -1024,9 +1004,9 @@ static void __set_wakeup_source(uint32_t pin)
 
 STATIC VOID ai_toy_lowpower_timer(TIMER_ID timer_id, VOID_T *arg)
 {
-#ifdef TY_AI_DEFAULT_LOWP_MODE    
+#ifdef TY_AI_DEFAULT_LOWP_MODE
     OPERATE_RET rt = OPRT_OK;
-    TAL_PR_NOTICE("ai proc ai_toy_lowpower_timer"); 
+    TAL_PR_NOTICE("---------------ai proc ai_toy_lowpower_timer"); 
     if (TY_AI_DEFAULT_LOWP_MODE == TUYA_CPU_DEEP_SLEEP) {
 
         // set wakeup source
@@ -1267,8 +1247,6 @@ OPERATE_RET ty_ai_toy_start(TY_AI_TOY_T *ai_toy)
     TUYA_CALL_ERR_GOTO(tuya_audio_player_set_event_callback(_event_play_status_cb, ai_toy), __error);
 
     tuya_iot_reg_get_wf_nw_stat_cb(_wf_nw_stat_cb);
-
-    // tuya_ai_display_msg(&ai_toy->volume, 1, TY_DISPLAY_TP_VOLUME);
 
 #if defined(ENABLE_APP_AI_MONITOR) && (ENABLE_APP_AI_MONITOR == 1)
     // start ai monitor
