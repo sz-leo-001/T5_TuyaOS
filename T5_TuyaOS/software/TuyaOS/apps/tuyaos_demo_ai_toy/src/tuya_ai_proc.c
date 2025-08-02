@@ -259,56 +259,65 @@ static float compute_rms_volume(const int16_t* samples, size_t num_samples) {
 }
 
 static int map_volume_from_rms(float rms, int min_vol, int max_vol) {
-    static float noise_floor = 30.0f;         // 保持低噪声底限，避免压制小声音
+    // 噪声底限：根据实际背景噪音调整（原30可能过高，可降低至10-20）
+    static float noise_floor = 20.0f;  
     static bool initialized = false;
     static int last_volume = 0;
     static uint32_t frame_count = 0;
 
-    // 初始化逻辑：稳定噪声底限
+    // 初始化：优化噪声底限计算（前3帧取最小RMS的1.2倍，避免误判小声音）
     if (!initialized) {
-        noise_floor = fminf(noise_floor, rms);
+        noise_floor = fminf(noise_floor, rms);  // 取初始帧中的最小RMS
         frame_count++;
         if (frame_count >= 3) {
-            noise_floor = fminf(noise_floor * 1.2f, 30.0f);
+            noise_floor = fminf(noise_floor * 1.2f, 25.0f);  // 放宽1.2倍，上限25
             initialized = true;
         }
         return min_vol;
     }
 
-    // 静音判断：严格区分静音与低音量
+    // 静音判断：低于噪声底限视为静音
     if (rms < noise_floor) {
         last_volume = 0;
         return 0;
     }
 
-    // 分段映射：重点增强小声音和中高音量斜率
+    // 核心优化：按实际RMS范围调整分段阈值和映射关系
     int raw_volume;
-    if (rms <= 4000.0f) {  // 小声音区间：4000 RMS对应35级（提升目标）
-        raw_volume = (int)((rms / 4000.0f) * 35.0f);  // 斜率增强（原30级→35级）
-        raw_volume = CLAMP(raw_volume, 0, 35);
-    } else if (rms <= 8500.0f) {  // 中声音区间：上限从9000→8500，斜率更陡
-        // 4000→35级，8500→90级（每1000 RMS提升约12.9级，原12级）
-        raw_volume = 35 + (int)((rms - 4000.0f) / (8500.0f - 4000.0f) * 55.0f);
-        raw_volume = CLAMP(raw_volume, 35, 90);
-    } else {  // 大声音区间：8500→90级，12000→100级
-        raw_volume = 90 + (int)((rms - 8500.0f) / (12000.0f - 8500.0f) * 10.0f);
+    // 第一阶段：近距离小声（RMS≈100-400）→ 映射至10-30级
+    if (rms <= 400.0f) {  
+        // 100RMS→10级，400RMS→30级（斜率：20/300 ≈0.0667）
+        raw_volume = 10 + (int)((rms - 100.0f) / 300.0f * 20.0f);
+        raw_volume = CLAMP(raw_volume, 0, 30);  // 最低0级，最高30级
+    }
+    // 第二阶段：远距离大声（RMS≈400-1000）→ 映射至30-90级
+    else if (rms <= 1000.0f) {  
+        // 400RMS→30级，1000RMS→90级（斜率：60/600=0.1）
+        raw_volume = 30 + (int)((rms - 400.0f) / 600.0f * 60.0f);
+        raw_volume = CLAMP(raw_volume, 30, 90);
+    }
+    // 第三阶段：近距离大声（RMS>1000）→ 映射至90-100级
+    else {  
+        // 1000RMS→90级，1500RMS及以上→100级（快速封顶）
+        raw_volume = 90 + (int)((rms - 1000.0f) / 500.0f * 10.0f);
         raw_volume = CLAMP(raw_volume, 90, 100);
     }
 
-    // 平滑处理：最大化响应速度
+    // 平滑处理：根据RMS大小动态调整响应速度（小声音也能快速响应）
     float smooth_alpha;
-    if (rms > 6000.0f) {
-        smooth_alpha = 0.99f;  // 大声音：几乎实时响应
-    } else if (rms > 4000.0f) {
-        smooth_alpha = 0.97f;  // 中声音：快速跟进
+    if (rms > 1000.0f) {
+        smooth_alpha = 0.99f;  // 大声：实时响应
+    } else if (rms > 400.0f) {
+        smooth_alpha = 0.97f;  // 中大声：快速跟进
     } else {
-        smooth_alpha = 0.95f;  // 小声音：显著减少滞后（原0.90提升）
+        smooth_alpha = 0.95f;  // 小声：减少滞后（比原逻辑更灵敏）
     }
     int smoothed_volume = (int)(smooth_alpha * raw_volume + (1.0f - smooth_alpha) * last_volume);
     last_volume = smoothed_volume;
 
     return CLAMP(smoothed_volume, min_vol, max_vol);
 }
+
 #endif
 
 static int ai_proc_audio_process(ty_ai_proc_t *llm,  ai_proc_msg_t *msg)
