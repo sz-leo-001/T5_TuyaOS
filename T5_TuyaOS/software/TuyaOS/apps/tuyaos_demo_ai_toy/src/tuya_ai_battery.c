@@ -176,7 +176,7 @@ static uint8_t __adc_conv_capacity(ai_battery_conf_t *bc)
  */
 STATIC VOID_T __timer_cb(TIMER_ID timer_id, VOID_T *arg)
 {
-    PR_NOTICE("--- aaa tal sw timer callback");
+    PR_NOTICE("--- aaa tal sw timer callback:%d", last_capacity);
     ai_battery_conf_t *bc = (ai_battery_conf_t *)arg;
     if (bc->cb != NULL) {
         bc->cb(last_capacity);
@@ -465,9 +465,9 @@ BOOL_T __tuya_ai_toy_battery_is_charging(void)
 {
     TUYA_GPIO_LEVEL_E level = TUYA_GPIO_LEVEL_NONE;
     tkl_gpio_read(TUYA_AI_TOY_CHARGE, &level);
-    // TAL_PR_NOTICE("battery_is_charging level: %d", level);
+    //TAL_PR_NOTICE("battery_is_charging level: %d", level);
 
-    return level == TUYA_GPIO_LEVEL_HIGH;//TUYA_GPIO_LEVEL_LOW;
+    return level == TUYA_GPIO_LEVEL_LOW;
 }
 
 
@@ -506,7 +506,7 @@ STATIC int __tuya_ai_toy_battery_callback(uint8_t current_capacity)
         //     tkl_gpio_write(TUYA_AI_TOY_LED, 0);
         // }
     } else {
-        TAL_PR_NOTICE("%s, in charge", __func__, current_capacity);
+        TAL_PR_NOTICE("%s, in charge:%d", __func__, current_capacity);
         TY_OBJ_DP_S batt_cap_dp_info;
         batt_cap_dp_info.dpid = 4;
         batt_cap_dp_info.type = PROP_ENUM;
@@ -560,7 +560,7 @@ OPERATE_RET tuya_ai_toy_battery_init(VOID)
     // 充电状态IO
     TUYA_GPIO_BASE_CFG_T cfg;
     cfg.direct = TUYA_GPIO_INPUT;
-    cfg.mode = TUYA_GPIO_FLOATING;
+    cfg.mode = TUYA_GPIO_PULLUP;
     tkl_gpio_init(TUYA_AI_TOY_CHARGE, &cfg);
 
     // battery monitor init
