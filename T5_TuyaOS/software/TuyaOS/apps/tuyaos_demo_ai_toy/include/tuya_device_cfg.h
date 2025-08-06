@@ -67,14 +67,16 @@ extern "C" {
 #define LCD_ROTATION     TKL_DISP_ROTATION_0
 #define LCD_FPS          10
 
-#define BM_BT_POWER_EN         TUYA_GPIO_NUM_41
+#define BM_VOICE_POWER_EN       TUYA_GPIO_NUM_47
+#define BM_BT_POWER_EN          TUYA_GPIO_NUM_17
 #define BM_T5_CAMERA_EN         TUYA_GPIO_NUM_28
 #define BM_RK_POWER_EN          TUYA_GPIO_NUM_22
 
-#define BM_T5_KEY_PIN          TUYA_GPIO_NUM_23
-#define BM_TOUCH_CFG_PIN       TUYA_GPIO_NUM_19
+#define BM_T5_KEY_PIN           TUYA_GPIO_NUM_23
+#define BM_TOUCH_CFG_PIN        TUYA_GPIO_NUM_19
+#define BM_VOICE_TOUCH_CFG_PIN  TUYA_GPIO_NUM_42
 
-#define BM_T5_POWER_PIN        TUYA_GPIO_NUM_18
+#define BM_T5_POWER_PIN         TUYA_GPIO_NUM_18
 #define LONE_PRESS_TIME         3000 // long press time, uint: ms
 
 #if defined(BM_T5AI_BOARD) && BM_T5AI_BOARD == 1

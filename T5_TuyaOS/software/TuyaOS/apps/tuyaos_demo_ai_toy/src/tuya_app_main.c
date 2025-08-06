@@ -40,6 +40,8 @@
 #include "tuya_ai_battery.h"
 #include "app_key.h"
 #include "bm_os_ota.h"
+#include "bm_app_voice.h"
+
 #if defined(T5AI_BOARD_CELLULAR) && (T5AI_BOARD_CELLULAR == 1)
 #include "tal_cellular.h"
 #include "tuya_svc_cellular.h"
@@ -50,9 +52,9 @@
 ************************macro define************************
 ***********************************************************/
 
-#define PID         "7ybwkhuhcrigju0b"      // TUYA T5AI-EVB xiaozhi box
+// #define PID         "7ybwkhuhcrigju0b"      // TUYA T5AI-EVB xiaozhi box
 // #define PID         "zbwbmdyemfa4ipkw"      // AI-Chat Multi-Mode PID
-// #define PID         "yr4ybissxrezmu2u"      // AI-Chat Demo PID
+#define PID         "yr4ybissxrezmu2u"      // AI-Chat Demo PID
 // #define PID 		   "a3gahyytd3g8oatg"    // T5AI_BOARD_CELLULAR 
 
 // #define UUID        "your uuid"
@@ -524,6 +526,8 @@ STATIC VOID_T bm_dev_init()
         .level = TUYA_GPIO_LEVEL_NONE
     };
     TUYA_CALL_ERR_LOG(tkl_gpio_init(BM_BT_POWER_EN, &bm_rk_t5_cfg));
+    TUYA_CALL_ERR_LOG(tkl_gpio_init(BM_VOICE_POWER_EN, &bm_rk_t5_cfg));
+    TUYA_CALL_ERR_LOG(tkl_gpio_write(BM_VOICE_POWER_EN, TUYA_GPIO_LEVEL_HIGH));
     TUYA_CALL_ERR_LOG(tkl_gpio_init(BM_T5_CAMERA_EN, &bm_rk_t5_cfg));
     TUYA_CALL_ERR_LOG(tkl_gpio_init(BM_RK_POWER_EN, &bm_rk_t5_cfg));
 }
@@ -599,7 +603,9 @@ STATIC VOID_T user_main(VOID_T)
 
     /* Initialization device */
     TAL_PR_DEBUG("device_init in");
+
     TUYA_CALL_ERR_LOG(__soc_device_init());
+    app_voice_init();
 
 //#if defined(T5AI_BOARD_EVB) && T5AI_BOARD_EVB == 1
     TUYA_CALL_ERR_LOG(tuya_ai_toy_battery_init());
@@ -660,6 +666,7 @@ VOID_T tuya_app_main(VOID)
 {
     extern VOID_T tkl_system_psram_malloc_force_set(BOOL_T enable);
     tkl_system_psram_malloc_force_set(TRUE);
+    bm_dev_init();
 
     THREAD_CFG_T thrd_param = {4096, THREAD_PRIO_2, "tuya_app_main"};
     tal_thread_create_and_start(&ty_app_thread, NULL, NULL, tuya_app_thread, NULL, &thrd_param);

@@ -97,6 +97,7 @@ STATIC LED_HANDLE           s_ai_toy_led;
 STATIC UINT8_T              s_lang =  TY_AI_DEFAULT_LANG;
 
 STATIC TKL_VENC_CONFIG_T h264_config;
+STATIC UINT8_T s_bm_voice_mode = 0;
 
 OPERATE_RET ty_ai_toy_alert(TY_AI_TOY_ALERT_TYPE type, BOOL_T send_eof);
 STATIC OPERATE_RET _report_sysinfo(BYTE_T dpid, UINT8_T type, UINT8_T value);
@@ -258,6 +259,68 @@ STATIC OPERATE_RET _network_status_get(TY_AI_NET_STATUS_E *status)
     return OPRT_OK;
 }
 
+STATIC VOID bm_close_voice()
+{
+    OPERATE_RET rt = OPRT_OK;
+    TUYA_CALL_ERR_LOG(tkl_gpio_irq_disable(BM_VOICE_TOUCH_CFG_PIN));
+    TUYA_CALL_ERR_LOG(tkl_gpio_write(BM_VOICE_POWER_EN, TUYA_GPIO_LEVEL_LOW));
+}
+
+STATIC VOID bm_open_voice()
+{
+    OPERATE_RET rt = OPRT_OK;
+    TUYA_CALL_ERR_LOG(tkl_gpio_write(BM_VOICE_POWER_EN, TUYA_GPIO_LEVEL_HIGH));
+    tkl_system_sleep(800);
+    TUYA_CALL_ERR_LOG(tkl_gpio_irq_enable(BM_VOICE_TOUCH_CFG_PIN));
+}
+
+STATIC VOID ai_toy_voice_touch_process(UINT_T port, PUSH_KEY_TYPE_E type, INT_T cnt) 
+{
+    static char *keystr[] = {
+        "NORMAL_KEY",
+        "SEQ_KEY",
+        "LONG_KEY",
+        "RELEASE_KEY",
+        "DOUBLE_CLICK_KEY",
+        "TRIPLE_CLICK_KEY",
+    };
+
+
+    TAL_PR_DEBUG("[%s %d]--------------key process type: %s, %d,%d", __func__, __LINE__, keystr[type], cnt, s_bm_voice_mode);
+    if (s_bm_voice_mode == 1) {
+        audio_recorder_stop();
+        ty_ai_toy_alert(TOY_ALART_TYPE_WAKEUP, TRUE);
+        s_bm_voice_mode = 0;
+        tal_sw_timer_stop(s_ai_toy->idle_timer);
+        return;
+    }
+    OPERATE_RET rt = OPRT_OK;
+    if (s_ai_toy->lp_stat == TRUE) {
+        // exit keep-alive status
+        rt = tal_cpu_lp_disable();
+        rt |= tal_wifi_lp_disable();
+
+        // close PA
+        tkl_gpio_write(s_ai_toy->cfg.spk_en_pin, TUYA_GPIO_LEVEL_HIGH);
+
+        s_ai_toy->lp_stat = FALSE;
+        TAL_PR_DEBUG("tal_cpu_lp_disable rt=%d", rt);        
+    }
+
+
+    GW_WIFI_NW_STAT_E cur_nw_stat = 0;
+    get_wf_gw_nw_status(&cur_nw_stat);
+    if (cur_nw_stat == STAT_UNPROVISION_AP_STA_UNCFG) {
+        ty_ai_toy_alert(TOY_ALERT_TYPE_NETWORK_CFG, TRUE);
+        return;
+    }
+
+    if (type == NORMAL_KEY) {
+        bm_close_voice();
+        audio_recorder_start();
+    }
+}
+
 STATIC VOID ai_toy_touch_process(UINT_T port, PUSH_KEY_TYPE_E type, INT_T cnt) 
 {
     static char *keystr[] = {
@@ -270,7 +333,7 @@ STATIC VOID ai_toy_touch_process(UINT_T port, PUSH_KEY_TYPE_E type, INT_T cnt)
     };
 
 
-    TAL_PR_DEBUG("[%s %d]-------%d-------key process type: %s, %d", __func__, __LINE__,port, keystr[type], cnt);
+    TAL_PR_DEBUG("[%s %d]--------------key process type: %s, %d", __func__, __LINE__, keystr[type], cnt);
 
     OPERATE_RET rt = OPRT_OK;
     if (s_ai_toy->lp_stat == TRUE) {
@@ -296,6 +359,7 @@ STATIC VOID ai_toy_touch_process(UINT_T port, PUSH_KEY_TYPE_E type, INT_T cnt)
     switch (type) {
         
     case NORMAL_KEY: {
+        bm_close_voice();
         //! 按键唤醒
         audio_recorder_start();
     } break;
@@ -303,9 +367,12 @@ STATIC VOID ai_toy_touch_process(UINT_T port, PUSH_KEY_TYPE_E type, INT_T cnt)
         case DOUBLE_CLICK_KEY: {
             audio_recorder_mode_t mode = audio_recorder_mode_get();
             mode = (mode + 1) % AUDIO_RECODER_MODE_MAX;
-            if (mode == AUDIO_RECODER_MODE_KEY_HOLD)
+            if (mode == AUDIO_RECODER_MODE_KEY_HOLD || mode == AUDIO_RECODER_MODE_KEY_ONCE)
             {
                 mode = AUDIO_RECODER_MODE_KEY_ONCE;
+                bm_close_voice();
+            } else {
+                bm_open_voice();
             }
             audio_recorder_mode_set(mode);  
             TAL_PR_DEBUG("audio_recorder mode %d", mode);
@@ -344,8 +411,7 @@ STATIC VOID ai_toy_key_process(UINT_T port, PUSH_KEY_TYPE_E type, INT_T cnt)
         "TRIPLE_CLICK_KEY",
     };
 
-
-    TAL_PR_DEBUG("[%s %d]-------%d-------key process type: %s, %d", __func__, __LINE__,port, keystr[type], cnt);
+    TAL_PR_DEBUG("[%s %d]--------------key process type: %s, %d,%d", __func__, __LINE__, keystr[type], cnt,s_bm_voice_mode);
 
     OPERATE_RET rt = OPRT_OK;
 
@@ -354,9 +420,13 @@ STATIC VOID ai_toy_key_process(UINT_T port, PUSH_KEY_TYPE_E type, INT_T cnt)
         TAL_PR_DEBUG("[%s %d]---------------关机",__func__, __LINE__);
     } else if (type == TRIPLE_CLICK_KEY) {
         tuya_iot_wf_gw_reset();
+    } else if (type == DOUBLE_CLICK_KEY) {
+        s_bm_voice_mode = 1;
+        bm_open_voice();
+        audio_recorder_stop();
+        tal_sw_timer_stop(s_ai_toy->idle_timer);
     }
 }
-
 
 void ai_toy_audio_recoder_cb(audio_recorder_msg_t *msg, void *user_data)
 {
@@ -895,6 +965,20 @@ OPERATE_RET ty_ai_toy_hardware_init(TY_AI_TOY_T *ai_toy, TY_AI_TOY_CFG_T *cfg)
     reg_proc_key(&trigger_pin);
     TUYA_CALL_ERR_LOG(tkl_gpio_irq_enable(BM_TOUCH_CFG_PIN));
 
+    TUYA_GPIO_BASE_CFG_T voice_touch_cfg = {
+        .mode = TUYA_GPIO_PULLUP,
+        .direct = TUYA_GPIO_INPUT,
+        .level = TUYA_GPIO_LEVEL_HIGH
+    };
+    TUYA_CALL_ERR_LOG(tkl_gpio_init(BM_VOICE_TOUCH_CFG_PIN, &voice_touch_cfg));
+    trigger_pin.port                = BM_VOICE_TOUCH_CFG_PIN;
+    trigger_pin.low_level_detect    = TRUE;
+    trigger_pin.lp_tp               = LP_INVALID;
+    trigger_pin.seq_key_detect_time = 200;
+    trigger_pin.call_back           = ai_toy_voice_touch_process;
+    reg_proc_key(&trigger_pin);
+    TUYA_CALL_ERR_LOG(tkl_gpio_irq_enable(BM_VOICE_TOUCH_CFG_PIN));
+
     //! led init
     tuya_create_led_handle(cfg->led_pin, OL_HIGH, &s_ai_toy_led);
 
@@ -975,7 +1059,13 @@ VOID_T tuya_ai_camera_uninit(VOID_T)
 STATIC VOID ai_toy_idle_timer(TIMER_ID timer_id, VOID_T *arg)
 {
     TY_AI_TOY_T *ctx = (TY_AI_TOY_T *)arg;
+    OPERATE_RET rt = OPRT_OK;
     TAL_PR_NOTICE("ai proc ai_toy_idle_timer");
+    audio_recorder_mode_t mode = audio_recorder_mode_get();
+    if (mode == AUDIO_RECODER_MODE_WAKEUP || mode == AUDIO_RECODER_MODE_FREE)
+    {
+        bm_open_voice();
+    }
 
     //! 需要重新唤醒
      if (!tuya_speaker_service_is_playing() && !tuya_speaker_service_tone_is_playing()) {
@@ -1112,6 +1202,38 @@ OPERATE_RET ty_ai_toy_alert(TY_AI_TOY_ALERT_TYPE type, BOOL_T send_eof)
         audio_data = media_src_bm_action_app_zh;
         audio_size = sizeof(media_src_bm_action_app_zh); 
         break;
+    case TOY_ALART_TYPE_BM_DEL_NAME:
+        audio_data = media_src_bm_del_name_zh;
+        audio_size = sizeof(media_src_bm_del_name_zh); 
+        break;
+    case TOY_ALART_TYPE_BM_EXIT_DEL:
+        audio_data = media_src_bm_exit_del_zh;
+        audio_size = sizeof(media_src_bm_exit_del_zh); 
+        break;
+    case TOY_ALART_TYPE_BM_LEARN_LIMIT:
+        audio_data = media_src_bm_learn_limit_zh;
+        audio_size = sizeof(media_src_bm_learn_limit_zh); 
+        break;
+    case TOY_ALART_TYPE_BM_LEARN_NAME:
+        audio_data = media_src_bm_learn_name_zh;
+        audio_size = sizeof(media_src_bm_learn_name_zh); 
+        break;
+    case TOY_ALART_TYPE_BM_LEARN_SUCC:
+        audio_data = media_src_bm_learn_succ_zh;
+        audio_size = sizeof(media_src_bm_learn_succ_zh); 
+        break;
+    case TOY_ALART_TYPE_BM_WANT_DEL:
+        audio_data = media_src_bm_want_del_zh;
+        audio_size = sizeof(media_src_bm_want_del_zh); 
+        break;
+    case TOY_ALART_TYPE_BM_EXIT_LEARN:
+        audio_data = media_src_bm_exit_learn_zh;
+        audio_size = sizeof(media_src_bm_exit_learn_zh);
+        break;
+    case TOY_ALART_TYPE_BM_UNWAKEUP:
+        audio_data = media_src_bm_unwakeup_zh;
+        audio_size = sizeof(media_src_bm_unwakeup_zh);
+        break;
     default:
         return OPRT_INVALID_PARM;
     }
@@ -1120,8 +1242,6 @@ OPERATE_RET ty_ai_toy_alert(TY_AI_TOY_ALERT_TYPE type, BOOL_T send_eof)
 
     return ret;
 }
-
-
 
 OPERATE_RET ty_ai_toy_create(TY_AI_TOY_T **ai_toy)
 {
