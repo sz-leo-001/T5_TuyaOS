@@ -51,7 +51,7 @@ extern "C" {
 #define ENABLE_AUDIO_ANALYSIS 0
 
 #define BM_T5AI_BOARD               1
-#define BM_RMS_VOLUME               0
+#define BM_RMS_VOLUME               1
 
 /**
  * @brief Firmware info

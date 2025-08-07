@@ -836,23 +836,29 @@ STATIC OPERATE_RET _report_sysinfo(BYTE_T dpid, UINT8_T type, UINT8_T value)
     return tuya_report_dp_async(devid, &dp, 1, NULL);
 }
 
+OPERATE_RET bm_set_vol(INT32_T vol)
+{
+    OPERATE_RET rt = OPRT_OK;
+    if (vol <= 100 && vol >= 0 && s_ai_toy->volume != vol) {
+        CHAR_T buf[32] = {0};
+        s_ai_toy->volume = vol;
+        snprintf(buf, sizeof(buf), "{\"volume\": %d}", s_ai_toy->volume);
+        TUYA_CALL_ERR_RETURN(wd_common_write(AI_TOY_PARA, (CONST BYTE_T *)buf, strlen(buf)));
+        TUYA_CALL_ERR_RETURN(tkl_ao_set_vol(TKL_AUDIO_TYPE_BOARD, TKL_AO_0, NULL, s_ai_toy->volume));
+        TUYA_CALL_ERR_RETURN(_report_sysinfo(3, PROP_VALUE, s_ai_toy->volume));
+    }
+    return OPRT_OK;
+}
+
 VOID ty_ai_toy_dp_cmd_cb(IN CONST TY_RECV_OBJ_DP_S *dp)
 {
-    CHAR_T buf[32] = {0};
     uint32_t wait_count = 0;
 
     for (UINT_T index = 0; index < dp->dps_cnt; index++) {
         TAL_PR_DEBUG("SOC Rev DP Obj Cmd dpid:%d type:%d value:%d", dp->dps[index].dpid, dp->dps[index].type, dp->dps[index].value.dp_value);
         // handle dp id = 3
         if (dp->dps[index].dpid == 3 && dp->dps[index].type == PROP_VALUE) {
-            if (dp->dps[index].value.dp_value <= 100 && dp->dps[index].value.dp_value >= 0 && s_ai_toy->volume != dp->dps[index].value.dp_value) {
-                // update cfg
-                s_ai_toy->volume = dp->dps[index].value.dp_value;
-                snprintf(buf, sizeof(buf), "{\"volume\": %d}", s_ai_toy->volume);
-                wd_common_write(AI_TOY_PARA, (CONST BYTE_T *)buf, strlen(buf));
-                tkl_ao_set_vol(TKL_AUDIO_TYPE_BOARD, TKL_AO_0, NULL, s_ai_toy->volume);
-                _report_sysinfo(3, PROP_VALUE, s_ai_toy->volume);
-            }
+            bm_set_vol(dp->dps[index].value.dp_value);
         }
         if (dp->dps[index].dpid == BM_ACTION_APP_DPID && dp->dps[index].type == PROP_VALUE) {
             if (dp->dps[index].value.dp_value == BM_ACTION_APP_CMD) {
@@ -998,7 +1004,7 @@ OPERATE_RET ty_ai_toy_hardware_init(TY_AI_TOY_T *ai_toy, TY_AI_TOY_CFG_T *cfg)
     audio_recorder_init(&audio_cfg);
 
     tkl_ao_set_vol(TKL_AUDIO_TYPE_BOARD, TKL_AO_0, NULL, ai_toy->volume);
-    tkl_ai_set_vol(TKL_AUDIO_TYPE_BOARD, 0, 45);
+    tkl_ai_set_vol(TKL_AUDIO_TYPE_BOARD, 0, 55);
 #if defined(ENABLE_AUDIO_ANALYSIS) && (ENABLE_AUDIO_ANALYSIS == 1)
     tkl_audio_test_init(__audio_test_cb, NULL);
     TAL_PR_NOTICE(">>> audio test init <<<");

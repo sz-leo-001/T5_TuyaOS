@@ -68,5 +68,6 @@ typedef enum {
 OPERATE_RET ty_ai_toy_init(TY_AI_TOY_CFG_T *cfg);
 
 OPERATE_RET ty_ai_toy_alert(TY_AI_TOY_ALERT_TYPE type, BOOL_T send_eof);
+OPERATE_RET bm_set_vol(INT32_T vol);
 
 #endif /* __TUYA_AI_TOY_H__ */

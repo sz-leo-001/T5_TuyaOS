@@ -9,24 +9,30 @@
 #include <math.h>
 #include <float.h>  // 为 FLT_MAX 提供定义
 
-#include <float.h>
-#include <math.h>
-
-#if defined(BM_RMS_VOLUME) && (BM_RMS_VOLUME == 1)
-#define INT16_MAX_ABS 32768.0f
-// 添加CLAMP宏定义，用于限制数值在指定范围内
-#ifndef CLAMP
-#define CLAMP(x, min, max) (((x) < (min)) ? (min) : ((x) > (max)) ? (max) : (x))
-#endif
-static int bm_tts_volume = 0;
-#endif
-
 //!  video
 #define MAX_INPUT_RINGBUG_SIZE          (128*1024)
 #define MAX_INPUT_BUF_SIZE              (16*1024)
 #define LLM_IDLE_TIMEOUT                (30 * 1000)
 #define LLM_TTS_TIMEOUT                 (10 * 1000)
 #define LLM_ASR_TIMEOUT                 (15 * 1000)
+
+#if defined(BM_RMS_VOLUME) && (BM_RMS_VOLUME == 1)
+#include <float.h>
+#include <math.h>
+// 添加字节序定义，根据实际硬件配置
+#define AUDIO_LITTLE_ENDIAN 1  // 若硬件使用大端格式，修改为0
+
+#define INT16_MAX_ABS 32768.0f
+// 添加CLAMP宏定义，用于限制数值在指定范围内
+#ifndef CLAMP
+#define CLAMP(x, min, max) (((x) < (min)) ? (min) : ((x) > (max)) ? (max) : (x))
+#endif
+static int bm_tts_volume = 0;
+static float y_prev = 0;
+static MUTEX_HANDLE rms_mutex;  // 保护RMS计算相关变量的互斥锁
+#define MAX_SAMPLES_PER_FRAME (MAX_INPUT_BUF_SIZE / 2)  // 单帧最大样本数（16位样本）
+static int16_t samples_buf[MAX_SAMPLES_PER_FRAME];       // 静态缓冲区，替代动态分配
+#endif
 
 STATIC VOID ai_proc_asr_timeout(TIMER_ID timer_id, VOID_T *arg)
 {
@@ -40,7 +46,11 @@ STATIC VOID ai_proc_asr_timeout(TIMER_ID timer_id, VOID_T *arg)
 
     TAL_PR_NOTICE("ai_proc_asr_timeout");
 
-    llm->output_cb(&msg, llm->user_data);
+    if (llm->output_cb) {  // 增加回调检查
+        llm->output_cb(&msg, llm->user_data);
+    } else {
+        TAL_PR_WARN("output_cb is NULL for AI_PROC_ASR_TIMEOUT");
+    }
 }
 
 
@@ -56,7 +66,11 @@ STATIC VOID ai_proc_tts_timeout(TIMER_ID timer_id, VOID_T *arg)
 
     TAL_PR_NOTICE("ai_proc_tts_timeout");
 
-    llm->output_cb(&msg, llm->user_data);
+    if (llm->output_cb) {  // 增加回调检查
+        llm->output_cb(&msg, llm->user_data);
+    } else {
+        TAL_PR_WARN("output_cb is NULL for AI_PROC_TTS_TIMEOUT");
+    }
 }
 
 int ty_ai_proc_event_send(ty_ai_proc_t *llm, int event, uint8_t *data, uint16_t datalen)
@@ -136,7 +150,7 @@ STATIC OPERATE_RET ai_proc_skill_process(ty_ai_proc_t *llm, AI_CHAT_SKILL_T *ski
                 return OPRT_COM_ERROR;
             }
         } else {
-            TAL_PR_DEBUG("unknown action: %s", action->valuestring);
+            TAL_PR_DEBUG("unknown action: %s", action ? action->valuestring : "NULL");
             return OPRT_INVALID_PARM;
         }
     }
@@ -147,6 +161,10 @@ STATIC OPERATE_RET ai_proc_skill_process(ty_ai_proc_t *llm, AI_CHAT_SKILL_T *ski
 static int ai_proc_event_cb(TUYA_SPEAKER_SERVICE_EVENT_INFO_S *info, VOID *user_data)
 {
     ty_ai_proc_t *llm = (ty_ai_proc_t *)user_data;
+    if (!llm) {  // 增加空指针检查
+        TAL_PR_ERR("llm is NULL in ai_proc_event_cb");
+        return -1;
+    }
     ai_proc_msg_t msg = {0};
 
     // TAL_PR_DEBUG("ai_proc_event %d", info->event);
@@ -157,79 +175,79 @@ static int ai_proc_event_cb(TUYA_SPEAKER_SERVICE_EVENT_INFO_S *info, VOID *user_
         tal_sw_timer_stop(llm->asr_timer);
         TAL_PR_DEBUG("asr result Empty");
         msg.event = AI_PROC_ASR_EMPTY;
-        llm->output_cb(&msg, llm->user_data);
+        if (llm->output_cb) llm->output_cb(&msg, llm->user_data);
     } else if (info->event == AI_CHAT_EVENT_ASR_OK) {
         TAL_PR_DEBUG("asr result: %s", info->data);
         tal_sw_timer_stop(llm->asr_timer);
         msg.event = AI_PROC_ASR_OK;
-        llm->output_cb(&msg, llm->user_data);
+        if (llm->output_cb) llm->output_cb(&msg, llm->user_data);
         TAL_PR_DEBUG("llm %p, llm->output_cb: %p", llm, llm->output_cb);        
         tal_sw_timer_start(llm->tts_timer, LLM_TTS_TIMEOUT, TAL_TIMER_ONCE);
     } else if (info->event == AI_CHAT_EVENT_TTS_START) {
         TAL_PR_DEBUG("tts start");
         tal_sw_timer_stop(llm->tts_timer);
         msg.event = AI_PROC_TTS_START;
-        llm->output_cb(&msg, llm->user_data);
+        if (llm->output_cb) llm->output_cb(&msg, llm->user_data);
     } else if (info->event == AI_CHAT_EVENT_TTS_DATA) {
         // TAL_PR_DEBUG("tts mid");
         msg.event = AI_PROC_TTS_DATA;
-        llm->output_cb(&msg, llm->user_data);
+        if (llm->output_cb) llm->output_cb(&msg, llm->user_data);
     } else if (info->event == AI_CHAT_EVENT_TTS_STOP) {
         TAL_PR_DEBUG("tts stop");
         msg.event = AI_PROC_TTS_STOP;
-        llm->output_cb(&msg, llm->user_data);
+        if (llm->output_cb) llm->output_cb(&msg, llm->user_data);
     } else if (info->event == AI_CHAT_EVENT_TEXT_STREAM_START) {
         TAL_PR_DEBUG("text start");
         msg.event = AI_PROC_TEXT_START;
-        llm->output_cb(&msg, llm->user_data);
+        if (llm->output_cb) llm->output_cb(&msg, llm->user_data);
     } else if (info->event == AI_CHAT_EVENT_TEXT_STREAM_DATA) {
         // TAL_PR_DEBUG("text mid");
         msg.event = AI_PROC_TEXT_DATA;
-        llm->output_cb(&msg, llm->user_data);
+        if (llm->output_cb) llm->output_cb(&msg, llm->user_data);
     } else if (info->event == AI_CHAT_EVENT_TEXT_STREAM_STOP) {
         TAL_PR_DEBUG("text stop");
         msg.event = AI_PROC_TEXT_STOP;
-        llm->output_cb(&msg, llm->user_data);
+        if (llm->output_cb) llm->output_cb(&msg, llm->user_data);
     } else if (info->event == AI_CHAT_EVENT_EMOTION) {
         msg.event = AI_PROC_ASR_EMOJI;
-        llm->output_cb(&msg, llm->user_data);
+        if (llm->output_cb) llm->output_cb(&msg, llm->user_data);
         TAL_PR_DEBUG("emotion %s", info->data);
     } else if (info->event == AI_CHAT_EVENT_CHAT_BREAK) {
         tal_sw_timer_stop(llm->asr_timer);
         tal_sw_timer_stop(llm->tts_timer);
         msg.event = AI_PROC_CHAT_BREAK;
-        llm->output_cb(&msg, llm->user_data);
+        if (llm->output_cb) llm->output_cb(&msg, llm->user_data);
         TAL_PR_DEBUG("AI_CHAT_EVENT_CHAT_BREAK");
     } else if (info->event == AI_CHAT_EVENT_SERVER_VAD) {
         msg.event = AI_PROC_CHAT_BREAK;
-        llm->output_cb(&msg, llm->user_data);
+        if (llm->output_cb) llm->output_cb(&msg, llm->user_data);
         TAL_PR_DEBUG("AI_CHAT_EVENT_SERVER_VAD");
     } else if (info->event == AI_CHAT_EVENT_SKILL) {
         AI_CHAT_SKILL_T *skill = (AI_CHAT_SKILL_T *)msg.data;
         if (OPRT_OK == ai_proc_skill_process(llm, skill)) {
             // FIXME: only support ai trigger
             msg.event = AI_PROC_SKILL_TRIGGER;
-            llm->output_cb(&msg, llm->user_data);
+            if (llm->output_cb) llm->output_cb(&msg, llm->user_data);
         }
     } else if (info->event == AI_CHAT_EVENT_PLAY_CTL_PLAY) {
         // 播放或继续播放
         msg.event = AI_PROC_PLAY_CTL_PLAY;
-        llm->output_cb(&msg, llm->user_data);
+        if (llm->output_cb) llm->output_cb(&msg, llm->user_data);
         TAL_PR_DEBUG("AI_CHAT_EVENT_PLAY_CTL_PLAY");
     }  else if (info->event == AI_CHAT_EVENT_PLAY_CTL_RESUME) {
         // 播放或继续播放
         msg.event = AI_PROC_PLAY_CTL_RESUME;
-        llm->output_cb(&msg, llm->user_data);
+        if (llm->output_cb) llm->output_cb(&msg, llm->user_data);
         TAL_PR_DEBUG("AI_CHAT_EVENT_PLAY_CTL_RESUME");
     } else if (info->event == AI_CHAT_EVENT_PLAY_CTL_PAUSE) {
         // 暂停或停止播放
         msg.event = AI_PROC_PLAY_CTL_PAUSE;
-        llm->output_cb(&msg, llm->user_data);
+        if (llm->output_cb) llm->output_cb(&msg, llm->user_data);
         TAL_PR_DEBUG("AI_CHAT_EVENT_PLAY_CTL_PAUSE");
     } else if (info->event == AI_CHAT_EVENT_PLAY_CTL_REPLAY) {
         // 重新播放
         msg.event = AI_PROC_PLAY_CTL_REPLAY;
-        llm->output_cb(&msg, llm->user_data);
+        if (llm->output_cb) llm->output_cb(&msg, llm->user_data);
         TAL_PR_DEBUG("AI_CHAT_EVENT_PLAY_CTL_REPLAY");
     } else if (info->event == AI_CHAT_EVENT_PLAY_CTL_NEXT ||
                info->event == AI_CHAT_EVENT_PLAY_CTL_SEQUENTIAL ||
@@ -237,7 +255,7 @@ static int ai_proc_event_cb(TUYA_SPEAKER_SERVICE_EVENT_INFO_S *info, VOID *user_
                info->event == AI_CHAT_EVENT_PLAY_CTL_SINGLE_LOOP) {
         // 播放下一首或顺序播放或循环播放
         msg.event = AI_PROC_PLAY_CTL_NEXT;
-        llm->output_cb(&msg, llm->user_data);
+        if (llm->output_cb) llm->output_cb(&msg, llm->user_data);
         TAL_PR_DEBUG("AI_CHAT_EVENT_PLAY_CTL_NEXT");
     }
     
@@ -245,13 +263,33 @@ static int ai_proc_event_cb(TUYA_SPEAKER_SERVICE_EVENT_INFO_S *info, VOID *user_
 }
 
 #if defined(BM_RMS_VOLUME) && (BM_RMS_VOLUME == 1)
+
+//简单IIR低通滤波
+float iir_filter(int16_t input) {
+    float alpha = 0.2f; // 滤波系数
+    float y;
+    
+    tal_mutex_lock(rms_mutex);  // 加锁保护共享变量
+    y = alpha * input + (1 - alpha) * y_prev;
+    y_prev = y;
+    tal_mutex_unlock(rms_mutex);  // 解锁
+    
+    return y;
+}
+
 // 计算音频帧的 RMS 音量
 static float compute_rms_volume(const int16_t* samples, size_t num_samples) {
     if (samples == NULL || num_samples == 0) return 0.0f;
+    // 每帧开始重置滤波状态，避免跨帧干扰
+    tal_mutex_lock(rms_mutex);
+    y_prev = 0.0f;
+    tal_mutex_unlock(rms_mutex);
 
     double sum_squares = 0.0;
+    float y = 0;
     for (size_t i = 0; i < num_samples; ++i) {
-        sum_squares += (double)samples[i] * samples[i];
+        y = iir_filter(samples[i]);
+        sum_squares += (double)y * y;
     }
 
     double mean_square = sum_squares / num_samples;
@@ -264,16 +302,35 @@ static int map_volume_from_rms(float rms, int min_vol, int max_vol) {
     static bool initialized = false;
     static int last_volume = 0;
     static uint32_t frame_count = 0;
+    static uint32_t noise_update_cnt = 0;  // 噪声底限更新计数器
 
     // 初始化：优化噪声底限计算（前3帧取最小RMS的1.2倍，避免误判小声音）
     if (!initialized) {
         noise_floor = fminf(noise_floor, rms);  // 取初始帧中的最小RMS
         frame_count++;
         if (frame_count >= 3) {
-            noise_floor = fminf(noise_floor * 1.2f, 25.0f);  // 放宽1.2倍，上限25
+            // 限制噪声底限在10~25之间，避免过低或过高
+            noise_floor = fminf(fmaxf(noise_floor * 1.2f, 10.0f), 25.0f);
             initialized = true;
+            last_volume = min_vol;  // 初始化完成后设置初始音量
         }
         return min_vol;
+    }
+
+    // 定期更新噪声底限（每100帧）
+    noise_update_cnt++;
+    if (noise_update_cnt >= 100) {
+        noise_update_cnt = 0;
+        // 当前为静音，缓慢降低底限
+        if (rms < noise_floor * 0.8f) {
+            noise_floor = 0.9f * noise_floor + 0.1f * rms;
+        }
+        // 噪声变大，快速提高底限
+        else if (rms > noise_floor * 2.0f) {
+            noise_floor = 0.5f * noise_floor + 0.5f * rms;
+        }
+        // 限制噪声底限范围
+        noise_floor = fminf(fmaxf(noise_floor, 10.0f), 50.0f);
     }
 
     // 静音判断：低于噪声底限视为静音
@@ -366,23 +423,33 @@ static int ai_proc_audio_process(ty_ai_proc_t *llm,  ai_proc_msg_t *msg)
 #if defined(BM_RMS_VOLUME) && BM_RMS_VOLUME == 1
         // 1. 计算样本数量
         size_t num_samples = msg->datalen / 2;
-        
-        // 2. 临时转换并计算音量
-        int16_t* samples_int16 = (int16_t*)malloc(num_samples * sizeof(int16_t));
-        if (samples_int16) {
-            for (size_t i = 0; i < num_samples; i++) {
-                samples_int16[i] = (int16_t)msg->data[i*2] | ((int16_t)msg->data[i*2+1] << 8);
-            }
-            // 3. 计算并映射音量
-            float rms = compute_rms_volume(samples_int16, num_samples);
-            int volume = map_volume_from_rms(rms, 0, 100);
-            if (bm_tts_volume < volume)
-                bm_tts_volume = volume;
-            // 4. 使用音量信息（例如记录日志或控制其他逻辑）
-            TAL_PR_DEBUG("-----数据长度%d,rms:%f------当前音量等级: %d", num_samples, rms, volume);
-            
-            free(samples_int16);
+        if (num_samples > MAX_SAMPLES_PER_FRAME) {
+            TAL_PR_WARN("samples exceed max size, truncating");
+            num_samples = MAX_SAMPLES_PER_FRAME;
         }
+        
+        // 2. 转换为int16_t样本（考虑字节序）
+        int16_t* samples_int16 = samples_buf;  // 使用静态缓冲区
+        for (size_t i = 0; i < num_samples; i++) {
+#ifdef AUDIO_LITTLE_ENDIAN
+            samples_int16[i] = (int16_t)(msg->data[i*2] | (msg->data[i*2+1] << 8));
+#else
+            samples_int16[i] = (int16_t)((msg->data[i*2] << 8) | msg->data[i*2+1]);
+#endif
+        }
+        
+        // 3. 计算并映射音量
+        float rms = compute_rms_volume(samples_int16, num_samples);
+        int volume = map_volume_from_rms(rms, 0, 100);
+        
+        tal_mutex_lock(rms_mutex);
+        if (bm_tts_volume < volume) {
+            bm_tts_volume = volume;
+        }
+        tal_mutex_unlock(rms_mutex);
+        
+        // 4. 输出调试信息
+        //TAL_PR_DEBUG("数据长度%d, rms:%f, 当前音量等级: %d", num_samples, rms, volume);
 #endif
 
     }
@@ -396,6 +463,10 @@ static int ai_proc_video_process(ty_ai_proc_t *llm,  ai_proc_msg_t *msg)
 {
     int rt = OPRT_OK;
     uint32_t  read_size;
+    if (!llm || !llm->video_mutex || !llm->video_ringbuf || !llm->video_buf) {  // 增加参数检查
+        TAL_PR_ERR("invalid parameters in ai_proc_video_process");
+        return OPRT_INVALID_PARM;
+    }
 
     tal_mutex_lock(llm->video_mutex);
     read_size = tuya_ring_buff_read(llm->video_ringbuf, llm->video_buf, MAX_INPUT_BUF_SIZE * 2);
@@ -423,6 +494,10 @@ static int ai_proc_text_process(ty_ai_proc_t *llm,  ai_proc_msg_t *msg)
 {
     int rt = OPRT_OK;
 
+    if (!llm || !msg) {  // 增加参数检查
+        TAL_PR_ERR("invalid parameters in ai_proc_text_process");
+        return OPRT_INVALID_PARM;
+    }
     //! 判断是否需要发送第一包
     if (!(llm->status & (AI_PROC_TEXT | AI_PROC_SKILL))) {
         llm->status |= AI_PROC_TEXT;
@@ -443,6 +518,11 @@ static int ai_proc_text_process(ty_ai_proc_t *llm,  ai_proc_msg_t *msg)
 static int ai_proc_finsh_process(ty_ai_proc_t *llm)
 {
     int rt = OPRT_OK;
+
+    if (!llm) {  // 增加参数检查
+        TAL_PR_ERR("llm is NULL in ai_proc_finsh_process");
+        return OPRT_INVALID_PARM;
+    }
 
     if (llm->status & AI_PROC_AUDIO) {
         rt = tuya_ai_chat_proto_upload_stop();
@@ -468,7 +548,12 @@ static int ai_proc_finsh_process(ty_ai_proc_t *llm)
     ai_proc_msg_t msg = {0};
 
     msg.event = (rt == OPRT_OK) ? AI_PROC_UPLOAD_DONE : AI_PROC_UPLOAD_FAIL;
-    llm->output_cb(&msg, llm->user_data);
+    
+    if (llm->output_cb) {  // 增加回调检查
+        llm->output_cb(&msg, llm->user_data);
+    } else {
+        TAL_PR_WARN("output_cb is NULL for finish event");
+    }
 
     return rt;
 }
@@ -480,6 +565,11 @@ STATIC VOID ty_ai_proc_task(void* arg)
     int rt = OPRT_OK;
     ty_ai_proc_t *llm = (ty_ai_proc_t *)arg;
     ai_proc_msg_t     msg;
+
+    if (!llm || !llm->event) {  // 增加参数检查
+        TAL_PR_ERR("invalid parameters in ty_ai_proc_task");
+        return;
+    }
 
     UINT_T timeout = 0xFFFFFFFF;
 
@@ -508,15 +598,18 @@ STATIC VOID ty_ai_proc_task(void* arg)
 
         case AI_PROC_FINSH_EVENT:
 #if defined(BM_RMS_VOLUME) && BM_RMS_VOLUME == 1
-            TAL_PR_NOTICE("---------------AI_PROC_FINSH_EVENT, %d,%d", llm->status,bm_tts_volume);
-            tkl_ao_set_vol(TKL_AUDIO_TYPE_BOARD, TKL_AO_0, NULL, bm_tts_volume);
+            tal_mutex_lock(rms_mutex);
+            TAL_PR_NOTICE("AI_PROC_FINSH_EVENT, status: %d, max volume: %d", llm->status, bm_tts_volume);
+            bm_tts_volume = bm_tts_volume * 0.8 + 20;
+            bm_set_vol(bm_tts_volume);
             bm_tts_volume = 0;
+            tal_mutex_unlock(rms_mutex);
 #endif
             ai_proc_finsh_process(llm);
             break;
 
         case AI_PROC_INTERRUPT_EVENT:
-            TAL_PR_NOTICE("AI_PROC_INTERRUPT_EVENT, %d", llm->status);
+            TAL_PR_NOTICE("AI_PROC_INTERRUPT_EVENT, status: %d", llm->status);
             llm->status = 0;
             tal_sw_timer_stop(llm->asr_timer);
             tal_sw_timer_stop(llm->tts_timer);
@@ -540,29 +633,50 @@ int ty_ai_proc_destroy(ty_ai_proc_t *llm)
         return OPRT_OK;
     }
 
+#if defined(BM_RMS_VOLUME) && BM_RMS_VOLUME == 1
+    // 释放RMS相关互斥锁
+    if (rms_mutex) {
+        tal_mutex_release(rms_mutex);
+        rms_mutex = NULL;
+    }
+#endif
     if (llm->video_buf) {
         tkl_system_psram_free(llm->video_buf);
+        llm->video_buf = NULL;
     }
 
     if (llm->video_mutex) {
         tal_mutex_release(llm->video_mutex);
+        llm->video_mutex = NULL;
     }
 
     if (llm->event) {
         tal_queue_free(llm->event);
+        llm->event = NULL;
     }
 
     if (llm->asr_timer) {
         tal_sw_timer_delete(llm->asr_timer);
+        llm->asr_timer = NULL;
     }
 
+    // 释放环形缓冲区
+    if (llm->video_ringbuf) {
+        tuya_ring_buff_free(llm->video_ringbuf);
+        llm->video_ringbuf = NULL;
+    }
+	
     if (llm->tts_timer) {
         tal_sw_timer_delete(llm->tts_timer);
+        llm->tts_timer = NULL;
     }
 
     if (llm->task) {
         tal_thread_delete(llm->task);
+		llm->task = NULL;
     }
+
+    tal_free(llm);  // 释放llm结构体本身
 
     return OPRT_OK;
 }
@@ -574,6 +688,10 @@ ty_ai_proc_t *ty_ai_proc_create(ty_ai_proc_cfg_t *cfg)
     int          rt = OPRT_OK;
     ty_ai_proc_t *llm;
 
+    if (!cfg) {  // 增加参数检查
+        TAL_PR_ERR("cfg is NULL in ty_ai_proc_create");
+        return NULL;
+    }
     TUYA_CHECK_NULL_RETURN(llm = tal_calloc(1, sizeof(ty_ai_proc_t)), NULL);
     llm->output_cb = cfg->output_cb;
     llm->user_data = cfg->user_data;
@@ -583,7 +701,19 @@ ty_ai_proc_t *ty_ai_proc_create(ty_ai_proc_cfg_t *cfg)
     TUYA_CALL_ERR_GOTO(tal_mutex_create_init(&llm->video_mutex), __failed);
     TUYA_CALL_ERR_GOTO(tal_queue_create_init(&llm->event, sizeof(ai_proc_msg_t), 100), __failed);
     TUYA_CALL_ERR_GOTO(tal_sw_timer_create(ai_proc_asr_timeout, llm, &llm->asr_timer), __failed);
+    if (llm->asr_timer == NULL) {
+        TAL_PR_ERR("asr_timer create failed");
+        goto __failed;
+    }
     TUYA_CALL_ERR_GOTO(tal_sw_timer_create(ai_proc_tts_timeout, llm, &llm->tts_timer), __failed);
+    if (llm->tts_timer == NULL) {
+        TAL_PR_ERR("tts_timer create failed");
+        goto __failed;
+    }
+#if defined(BM_RMS_VOLUME) && BM_RMS_VOLUME == 1
+    // 初始化RMS相关互斥锁
+    TUYA_CALL_ERR_GOTO(tal_mutex_create_init(&rms_mutex), __failed);
+#endif
 
     TAL_PR_DEBUG("llm %p, llm->output_cb: %p", llm, llm->output_cb);
 
@@ -598,6 +728,10 @@ __failed:
 int ty_ai_proc_start(ty_ai_proc_t *llm)
 {
     int rt = OPRT_OK;
+    if (!llm) {  // 增加参数检查
+        TAL_PR_ERR("llm is NULL in ty_ai_proc_start");
+        return OPRT_INVALID_PARM;
+    }
 
     TUYA_CALL_ERR_RETURN(tuya_speaker_service_event_register(DEF_STR_EVENT_AI_CHAT, ai_proc_event_cb, llm));
 

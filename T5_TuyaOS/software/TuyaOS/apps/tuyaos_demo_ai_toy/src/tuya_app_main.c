@@ -54,9 +54,9 @@
 
 // #define PID         "7ybwkhuhcrigju0b"      // TUYA T5AI-EVB xiaozhi box
 // #define PID         "zbwbmdyemfa4ipkw"      // AI-Chat Multi-Mode PID
-#define PID         "yr4ybissxrezmu2u"      // AI-Chat Demo PID
+//#define PID             "yr4ybissxrezmu2u"      // AI-Chat Demo PID
 // #define PID 		   "a3gahyytd3g8oatg"    // T5AI_BOARD_CELLULAR 
-
+#define PID             "j4j5pkgbacwu7xva"    //BM
 // #define UUID        "your uuid"
 // #define AUTHKEY     "your authkey"
 
