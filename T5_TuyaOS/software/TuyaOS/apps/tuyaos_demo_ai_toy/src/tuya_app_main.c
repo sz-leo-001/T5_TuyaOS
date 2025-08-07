@@ -689,7 +689,7 @@ VOID_T tuya_app_main(VOID)
  */
 BOOL_T tuya_asr_enable(VOID_T)
 {
-    return TRUE;
+    return FALSE;
 }
 
 /*
