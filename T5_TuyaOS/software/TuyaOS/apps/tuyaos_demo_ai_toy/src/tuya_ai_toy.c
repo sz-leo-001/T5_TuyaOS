@@ -380,18 +380,11 @@ STATIC VOID ai_toy_touch_process(UINT_T port, PUSH_KEY_TYPE_E type, INT_T cnt)
             snprintf(buf, sizeof(buf), "{\"wakeup\": %d}", mode);
             int ret = wd_user_param_write((CONST BYTE_T *)buf, strlen(buf));
             //TAL_PR_DEBUG("wakeup mode param write = %d",ret);     
+            if (mode == AUDIO_RECODER_MODE_FREE) {
+                audio_recorder_key_vad_set(1);
+                ai_toy_state_update(s_ai_toy, AI_TOY_LISTEN);
+            }
         } break;
-
-    case LONG_KEY: {
-            //! 注释后，支持长按说话录音打断当前会话
-    // if (AI_TOY_IDLE == s_ai_toy->state) {
-        TAL_PR_DEBUG("[%s %d]------------------long touch", __func__, __LINE__);
-        audio_recorder_key_vad_set(1);
-        ai_toy_state_update(s_ai_toy, AI_TOY_LISTEN);
-    // }
-
-    } break;
-     
     case RELEASE_KEY: {
         // if (AI_TOY_LISTEN == s_ai_toy->state) {
            audio_recorder_key_vad_set(0);
