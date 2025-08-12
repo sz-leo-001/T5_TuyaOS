@@ -439,8 +439,8 @@ STATIC VOID ai_toy_key_process(UINT_T port, PUSH_KEY_TYPE_E type, INT_T cnt)
     OPERATE_RET rt = OPRT_OK;
 
     if(type == LONG_KEY) {
-        TUYA_CALL_ERR_LOG(tkl_gpio_write(BM_T5_POWER_PIN, TUYA_GPIO_LEVEL_LOW));
         TAL_PR_DEBUG("[%s %d]---------------关机",__func__, __LINE__);
+        TUYA_CALL_ERR_LOG(tkl_gpio_write(BM_T5_POWER_PIN, TUYA_GPIO_LEVEL_LOW));
     } else if (type == TRIPLE_CLICK_KEY) {
         tuya_iot_wf_gw_reset();
     } else if (type == DOUBLE_CLICK_KEY) {

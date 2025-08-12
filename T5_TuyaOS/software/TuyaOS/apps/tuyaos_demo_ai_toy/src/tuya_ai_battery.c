@@ -523,16 +523,23 @@ STATIC int __tuya_ai_toy_battery_callback(uint8_t current_capacity)
     return 0;
 }
 
+STATIC uint8_t bm_battery_low_count = 0;
 STATIC VOID _battery_cb(BOOL_T is_low, BOOL_T is_charging)
 {
     TAL_PR_DEBUG("battery low = %d, charging = %d", is_low, is_charging);
-    //if (is_low && s_is_battery_low != is_low) {
-      if(is_low&(!is_charging)&&(s_is_battery_low != is_low)) {
+    OPERATE_RET rt = OPRT_OK;
+
+    if(is_low&(!is_charging)) {
         // low battery
         TAL_PR_NOTICE("low battery alert");
         s_is_battery_low = is_low;
         // ty_ai_event_post(s_ai_proc_handle, TY_AI_EVENT_BATTERY_LOW);
         ty_ai_toy_alert(TOY_ALERT_TYPE_BATTERY_LOW, TRUE);
+        bm_battery_low_count++;
+        if (bm_battery_low_count > 5) {
+            TAL_PR_DEBUG("[%s %d]---------------低电关机",__func__, __LINE__);
+            TUYA_CALL_ERR_LOG(tkl_gpio_write(BM_T5_POWER_PIN, TUYA_GPIO_LEVEL_LOW));
+        }
     }
 
     if (is_charging)
