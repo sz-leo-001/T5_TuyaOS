@@ -181,7 +181,7 @@ else
 USER_CMD = all
 endif
 
-USER_SW_VER=1.0.0
+USER_SW_VER=2.0.1
 ifneq ($(APP_VER),)
 USER_SW_VER=$(APP_VER)
 endif

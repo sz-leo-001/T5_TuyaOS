@@ -523,13 +523,17 @@ STATIC VOID_T bm_dev_init()
     TUYA_GPIO_BASE_CFG_T bm_rk_t5_cfg = {
         .mode = TUYA_GPIO_PUSH_PULL,  // 修改为推挽输出
         .direct = TUYA_GPIO_OUTPUT,
-        .level = TUYA_GPIO_LEVEL_NONE
+        .level = TUYA_GPIO_LEVEL_LOW
     };
     TUYA_CALL_ERR_LOG(tkl_gpio_init(BM_BT_POWER_EN, &bm_rk_t5_cfg));
     TUYA_CALL_ERR_LOG(tkl_gpio_init(BM_VOICE_POWER_EN, &bm_rk_t5_cfg));
     TUYA_CALL_ERR_LOG(tkl_gpio_write(BM_VOICE_POWER_EN, TUYA_GPIO_LEVEL_HIGH));
     TUYA_CALL_ERR_LOG(tkl_gpio_init(BM_T5_CAMERA_EN, &bm_rk_t5_cfg));
     TUYA_CALL_ERR_LOG(tkl_gpio_init(BM_RK_POWER_EN, &bm_rk_t5_cfg));
+    TUYA_CALL_ERR_LOG(tkl_gpio_init(TUYA_IO_PIN_2, &bm_rk_t5_cfg));
+    TUYA_CALL_ERR_LOG(tkl_gpio_init(TUYA_IO_PIN_3, &bm_rk_t5_cfg));
+    TUYA_CALL_ERR_LOG(tkl_gpio_init(TUYA_IO_PIN_4, &bm_rk_t5_cfg));
+    TUYA_CALL_ERR_LOG(tkl_gpio_init(TUYA_IO_PIN_5, &bm_rk_t5_cfg));
 }
 
 #if defined(T5AI_BOARD_CELLULAR) && (T5AI_BOARD_CELLULAR == 1)

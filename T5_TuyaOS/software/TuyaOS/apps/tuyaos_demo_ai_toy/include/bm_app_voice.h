@@ -21,6 +21,8 @@ extern "C" {
 
 VOID_T app_voice_init();
 VOID_T app_voice_deinit();
+VOID bm_open_voice();
+VOID bm_open_voice();
 
 #ifdef __cplusplus
 }

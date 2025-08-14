@@ -57,7 +57,7 @@ extern "C" {
  * @brief Firmware info
  *
  */
-#define GFW_FIRMWARE_KEY_TY "keyemx4vfwsx58ud"
+#define GFW_FIRMWARE_KEY_TY "keyw3ajh4nytqpuk"
 #define GFW_FIRMWARE_KEY "keyfqaeurftaekfg"
 
 #if defined(T5AI_BOARD) && T5AI_BOARD == 1
@@ -75,6 +75,7 @@ extern "C" {
 #define BM_T5_KEY_PIN           TUYA_GPIO_NUM_23
 #define BM_TOUCH_CFG_PIN        TUYA_GPIO_NUM_19
 #define BM_VOICE_TOUCH_CFG_PIN  TUYA_GPIO_NUM_42
+#define APP_VOICE_UART          TUYA_UART_NUM_0
 
 #define BM_T5_POWER_PIN         TUYA_GPIO_NUM_18
 #define LONE_PRESS_TIME         3000 // long press time, uint: ms

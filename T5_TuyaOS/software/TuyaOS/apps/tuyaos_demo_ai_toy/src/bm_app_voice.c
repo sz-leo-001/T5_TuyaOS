@@ -17,8 +17,6 @@
 #include "tuya_device_cfg.h"
 #include "bm_app_voice.h"
 
-#define APP_VOICE_UART                                  TUYA_UART_NUM_0
-
 #define UART_BAUDRATE_115200                            115200
 #define APP_VOICE_DATA_LEN                              8
 #define APP_VOICE_DATA_HEAD                             0xA5
@@ -74,6 +72,7 @@ STATIC UINT8_T rx_buf[APP_VOICE_DATA_LEN] = {0};
 STATIC BOOL_T is_initialized = FALSE;
 STATIC UINT8_T s_bm_unwakeup_flag = 0;
 TKL_SEM_HANDLE app_voice_sem;
+STATIC UINT8_T s_bm_voice_state = 1;
 
 // 命令处理函数实现
 STATIC void handle_voice_wake_up(void)
@@ -228,25 +227,11 @@ STATIC VOID_T app_voice_task(VOID_T *arg)
     }
 }
 
-VOID_T app_voice_init()
+STATIC VOID bm_open_uart0()
 {
-    if (is_initialized) {
-        TAL_PR_WARN("Voice module already initialized");
-        return;
-    }
-
     TUYA_UART_BASE_CFG_T cfg;
     OPERATE_RET rt = OPRT_OK;
-    TAL_PR_DEBUG("[%s %d]+++++++++++++",__func__, __LINE__);
-
-    // 初始化信号量
-    rt = tkl_semaphore_create_init(&app_voice_sem, 0, 1);
-    if (rt != OPRT_OK) {
-        TAL_PR_ERR("Failed to create semaphore: %d", rt);
-        return;
-    }
-
-    // 初始化UART配置
+        // 初始化UART配置
     memset(&cfg, 0, sizeof(TUYA_UART_BASE_CFG_T));
     cfg.baudrate = UART_BAUDRATE_115200;
     cfg.databits = TUYA_UART_DATA_LEN_8BIT;
@@ -261,7 +246,69 @@ VOID_T app_voice_init()
         TAL_PR_ERR("UART initialization failed: %d", rt);
         return;
     }
-    
+}
+
+VOID bm_close_voice()
+{
+    TAL_PR_DEBUG("[%s %d]--------------------------(%d)", __func__, __LINE__,s_bm_voice_state);
+    if (s_bm_voice_state == 1) {
+        s_bm_voice_state = 0;
+        OPERATE_RET rt = OPRT_OK;
+
+        TUYA_GPIO_BASE_CFG_T voice_touch_cfg = {
+            .mode = TUYA_GPIO_FLOATING,
+            .direct = TUYA_GPIO_OUTPUT,
+            .level = TUYA_GPIO_LEVEL_LOW
+        };
+        TUYA_CALL_ERR_LOG(tkl_gpio_irq_disable(BM_VOICE_TOUCH_CFG_PIN));
+        TUYA_CALL_ERR_LOG(tkl_gpio_init(BM_VOICE_TOUCH_CFG_PIN, &voice_touch_cfg));
+        TUYA_CALL_ERR_LOG(tkl_uart_deinit(APP_VOICE_UART));
+
+        //TAL_PR_DEBUG("[%s %d]--------------------------close", __func__, __LINE__);
+        TUYA_CALL_ERR_LOG(tkl_gpio_write(BM_VOICE_POWER_EN, TUYA_GPIO_LEVEL_LOW));
+    }
+}
+
+VOID bm_open_voice()
+{
+    TAL_PR_DEBUG("[%s %d]--------------------------(%d)", __func__, __LINE__,s_bm_voice_state);
+    if (s_bm_voice_state == 0) {
+        s_bm_voice_state = 1;
+        OPERATE_RET rt = OPRT_OK;
+        TUYA_CALL_ERR_LOG(tkl_gpio_write(BM_VOICE_POWER_EN, TUYA_GPIO_LEVEL_HIGH));
+        bm_open_uart0();
+        //TAL_PR_DEBUG("[%s %d]--------------------------open", __func__, __LINE__);
+        tkl_system_sleep(800);
+        //TAL_PR_DEBUG("[%s %d]--------------------------tkl_gpio_irq_enable", __func__, __LINE__);
+
+        TUYA_GPIO_BASE_CFG_T voice_touch_cfg = {
+        .mode = TUYA_GPIO_PULLUP,
+        .direct = TUYA_GPIO_INPUT,
+        .level = TUYA_GPIO_LEVEL_HIGH
+        };
+        TUYA_CALL_ERR_LOG(tkl_gpio_init(BM_VOICE_TOUCH_CFG_PIN, &voice_touch_cfg));
+        TUYA_CALL_ERR_LOG(tkl_gpio_irq_enable(BM_VOICE_TOUCH_CFG_PIN));
+    }
+}
+
+VOID_T app_voice_init()
+{
+    if (is_initialized) {
+        TAL_PR_WARN("Voice module already initialized");
+        return;
+    }
+
+    OPERATE_RET rt = OPRT_OK;
+    TAL_PR_DEBUG("[%s %d]+++++++++++++",__func__, __LINE__);
+    bm_open_uart0();
+
+    // 初始化信号量
+    rt = tkl_semaphore_create_init(&app_voice_sem, 0, 1);
+    if (rt != OPRT_OK) {
+        TAL_PR_ERR("Failed to create semaphore: %d", rt);
+        return;
+    }
+
     // 注册UART接收中断回调
     tkl_uart_rx_irq_cb_reg(APP_VOICE_UART, app_voice_isr);
 
