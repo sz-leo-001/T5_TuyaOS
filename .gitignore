@@ -41,3 +41,5 @@ T5_TuyaOS/software/TuyaOS/vendor/T5/t5_os/build/bk7258_cp1/sdkconfig
 T5_TuyaOS/software/TuyaOS/vendor/T5/t5_os/build/bk7258/armino_as_lib/bk7258/config/sdkconfig.h
 T5_TuyaOS/software/TuyaOS/vendor/T5/t5_os/build/bk7258/config/sdkconfig.h
 T5_TuyaOS/software/TuyaOS/output/T5_tuyaos_demo_ai_multimodal/.objs/
+T5_TuyaOS/software/TuyaOS/vendor/T5/t5_os/build/bk7258/
+T5_TuyaOS/software/TuyaOS/vendor/T5/t5_os/build/bk7258_cp1/Makefile
