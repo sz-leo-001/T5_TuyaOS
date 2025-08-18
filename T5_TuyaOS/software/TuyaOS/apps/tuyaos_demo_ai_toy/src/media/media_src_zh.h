@@ -11,6 +11,8 @@ extern CONST CHAR_T media_src_bm_exit_learn_zh[4854];
 extern CONST CHAR_T media_src_bm_learn_limit_zh[7878];
 extern CONST CHAR_T media_src_bm_learn_name_zh[8454];
 extern CONST CHAR_T media_src_bm_learn_succ_zh[4206];
+extern CONST CHAR_T media_src_bm_shake1_zh[15012];
+extern CONST CHAR_T media_src_bm_shake2_zh[14904];
 extern CONST CHAR_T media_src_bm_unwakeup_zh[10800];
 extern CONST CHAR_T media_src_bm_want_del_zh[11838];
 extern CONST CHAR_T media_src_free_chat_zh[10413];

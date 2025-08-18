@@ -1260,6 +1260,14 @@ OPERATE_RET ty_ai_toy_alert(TY_AI_TOY_ALERT_TYPE type, BOOL_T send_eof)
         audio_data = media_src_bm_unwakeup_zh;
         audio_size = sizeof(media_src_bm_unwakeup_zh);
         break;
+    case TOY_ALART_TYPE_BM_SHAKE1:
+        audio_data = media_src_bm_shake1_zh;
+        audio_size = sizeof(media_src_bm_shake1_zh);
+        break;
+    case TOY_ALART_TYPE_BM_SHAKE2:
+        audio_data = media_src_bm_shake2_zh;
+        audio_size = sizeof(media_src_bm_shake2_zh);
+        break;
     default:
         return OPRT_INVALID_PARM;
     }

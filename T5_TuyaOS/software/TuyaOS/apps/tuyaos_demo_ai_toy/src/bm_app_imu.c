@@ -15,10 +15,12 @@
 #include "bm_app_imu.h"
 #include "tal_thread.h"
 #include "tal_mutex.h"
+#include "tuya_device_cfg.h"
+#include "tal_semaphore.h"
 
 #define BM_IMU_I2C_NUM_ID                   TUYA_I2C_NUM_1
 #define BIT(x)                              ( (x) )
-#define BM_GRAVITY_THRESHOLD                800 // 重力阈值，单位mg
+#define BM_GRAVITY_THRESHOLD                500 // 重力阈值，单位mg
 #define BM_STANDARD_GRAVITY                 1000
 #define IIC_RW_TIMEOUT_MS                   10
 #define IIC_RETRY_COUNT                     3
@@ -39,6 +41,25 @@
 #define LIS3DH_OUT_Z_L                      0x2C
 #define LIS3DH_OUT_Z_H                      0x2D
 
+#define LIS3DH_INT2_THS                     0x36
+#define LIS3DH_INT2_CFG                     0x34
+#define LIS3DH_INT2_ZHIE_ENABLE             0x20
+#define LIS3DH_INT2_ZHIE_DISABLE            0x00
+#define LIS3DH_INT2_ZLIE_ENABLE             0x10
+#define LIS3DH_INT2_ZLIE_DISABLE            0x00
+#define LIS3DH_INT2_YHIE_ENABLE             0x08
+#define LIS3DH_INT2_YHIE_DISABLE            0x00
+#define LIS3DH_INT2_YLIE_ENABLE             0x04
+#define LIS3DH_INT2_YLIE_DISABLE            0x00
+#define LIS3DH_INT2_XHIE_ENABLE             0x02
+#define LIS3DH_INT2_XHIE_DISABLE            0x00
+#define LIS3DH_INT2_XLIE_ENABLE             0x01
+#define LIS3DH_INT2_XLIE_DISABLE            0x00
+#define LIS3DH_INT_6D                       BIT(6)
+#define LIS3DH_I2_INT2_ON_PIN_INT2_ENABLE   0x20
+#define LIS3DH_INT_ACTIVE_HIGH              0x00
+#define LIS3DH_CTRL_REG6                    0x25
+
 // 传感器安装方向定义
 typedef enum {
     ORIENTATION_UNKNOWN = 0,
@@ -50,9 +71,17 @@ typedef enum {
     ORIENTATION_BACK       // Y轴向后
 } BM_IMU_ORIENTATION_T;
 
+typedef enum {
+    LIS3DH_INT_MODE_OR                   =               0x00,
+    LIS3DH_INT_MODE_6D_MOVEMENT          =               0x01,
+    LIS3DH_INT_MODE_AND                  =               0x02,
+    LIS3DH_INT_MODE_6D_POSITION          =               0x03  
+} BM_LIS3DH_Int2Mode_t;
+
 STATIC THREAD_HANDLE imu_task_handle;
 // 定义互斥锁
 STATIC MUTEX_HANDLE i2c_mutex;
+STATIC SEM_HANDLE semHandle;
 // 零点校准偏移量
 STATIC bm_imu_axes_raw_t zero_offset = {0};
 // 滤波缓存
@@ -233,6 +262,100 @@ STATIC INT_T bm_imu_set_odr(BM_IMU_ODR_T ov)
     return OPRT_OK;
 }
 
+/*STATIC INT_T bm_imu_set_int2()
+{
+    uint8_t value;
+    OPERATE_RET rt = OPRT_OK;
+
+    TUYA_CALL_ERR_RETURN(read_i2c_register(LIS3DH_CTRL_REG6, &value, 1, 1));
+    value &= 0x00; 
+    value |= LIS3DH_I2_INT2_ON_PIN_INT2_ENABLE | LIS3DH_INT_ACTIVE_HIGH;
+    tkl_system_sleep(IIC_RW_TIMEOUT_MS);
+    TUYA_CALL_ERR_RETURN(write_i2c_register(LIS3DH_CTRL_REG6, value, 1));
+
+    TUYA_CALL_ERR_RETURN(read_i2c_register(LIS3DH_INT2_CFG, &value, 1, 1));
+    value &= 0x3F; 
+    value |= (LIS3DH_INT_MODE_6D_POSITION << LIS3DH_INT_6D);
+    tkl_system_sleep(IIC_RW_TIMEOUT_MS);
+    TUYA_CALL_ERR_RETURN(write_i2c_register(LIS3DH_INT2_CFG, value, 1));
+
+    TUYA_CALL_ERR_RETURN(read_i2c_register(LIS3DH_INT2_CFG, &value, 1, 1));
+    value &= 0x40; 
+    value |= LIS3DH_INT2_ZHIE_ENABLE | LIS3DH_INT2_ZLIE_ENABLE | LIS3DH_INT2_YHIE_ENABLE | LIS3DH_INT2_YLIE_ENABLE |
+             LIS3DH_INT2_XHIE_ENABLE | LIS3DH_INT2_XLIE_ENABLE;
+    tkl_system_sleep(IIC_RW_TIMEOUT_MS);
+    TUYA_CALL_ERR_RETURN(write_i2c_register(LIS3DH_INT2_CFG, value, 1));
+    tkl_system_sleep(IIC_RW_TIMEOUT_MS);
+
+    TUYA_CALL_ERR_RETURN(write_i2c_register(LIS3DH_INT2_THS, 0x16, 1));
+    TUYA_CALL_ERR_RETURN(write_i2c_register(0x37, 0, 1));
+
+
+    return OPRT_OK;
+}*/
+
+
+
+STATIC INT_T bm_imu_set_int2()
+{
+    uint8_t value;
+    uint8_t ctrl2_val;
+    OPERATE_RET rt = OPRT_OK;
+
+    // 1. 配置CTRL_REG6：INT2中断映射+高电平有效
+    TUYA_CALL_ERR_RETURN(read_i2c_register(LIS3DH_CTRL_REG6, &value, 1, IIC_RETRY_COUNT));
+    value &= ~(0x3F); 
+    value |= LIS3DH_I2_INT2_ON_PIN_INT2_ENABLE | LIS3DH_INT_ACTIVE_HIGH;
+    tkl_system_sleep(IIC_RW_TIMEOUT_MS);
+    TUYA_CALL_ERR_RETURN(write_i2c_register(LIS3DH_CTRL_REG6, value, IIC_RETRY_COUNT));
+
+    // 2. 配置INT2_CFG：OR模式（任一轴触发）
+    TUYA_CALL_ERR_RETURN(read_i2c_register(LIS3DH_INT2_CFG, &value, 1, IIC_RETRY_COUNT));
+    value &= ~(0xC0); 
+    value |= (LIS3DH_INT_MODE_OR << 6);  // OR模式
+    tkl_system_sleep(IIC_RW_TIMEOUT_MS * 2);
+    TUYA_CALL_ERR_RETURN(write_i2c_register(LIS3DH_INT2_CFG, value, IIC_RETRY_COUNT));
+
+    // 3. 配置INT2_CFG：启用X/Y/Z轴高加速度中断
+    TUYA_CALL_ERR_RETURN(read_i2c_register(LIS3DH_INT2_CFG, &value, 1, IIC_RETRY_COUNT));
+    value &= ~(0x3F); 
+    value |= LIS3DH_INT2_ZHIE_ENABLE | LIS3DH_INT2_YHIE_ENABLE | LIS3DH_INT2_XHIE_ENABLE;
+    tkl_system_sleep(IIC_RW_TIMEOUT_MS * 2);
+    TUYA_CALL_ERR_RETURN(write_i2c_register(LIS3DH_INT2_CFG, value, IIC_RETRY_COUNT));
+
+    // 4. 降低阈值至320mg（提高灵敏度）
+    TUYA_CALL_ERR_RETURN(write_i2c_register(LIS3DH_INT2_THS, 0x14, IIC_RETRY_COUNT));  // 20×16mg=320mg
+    tkl_system_sleep(IIC_RW_TIMEOUT_MS);
+
+    // 5. 缩短持续时间至2.5ms
+    TUYA_CALL_ERR_RETURN(write_i2c_register(0x37, 0x01, IIC_RETRY_COUNT));  // 1×2.5ms=2.5ms
+    tkl_system_sleep(IIC_RW_TIMEOUT_MS);
+
+    // 6. 调整高通滤波器（允许更多动态信号）
+#if 1
+    TUYA_CALL_ERR_RETURN(read_i2c_register(0x21, &ctrl2_val, 1, IIC_RETRY_COUNT));
+    ctrl2_val &= 0x0F;  
+    ctrl2_val |= (0x00 << 6);  // HPM=00（正常模式）
+    ctrl2_val |= (0x01 << 4);  // HPCF=01（截止频率=400/36≈11.1Hz）
+    ctrl2_val |= (0x01 << 1);  // HP_IA2=1（中断滤波）
+    TUYA_CALL_ERR_RETURN(write_i2c_register(0x21, ctrl2_val, IIC_RETRY_COUNT));
+    tkl_system_sleep(50);  // 稳定时间
+#endif
+
+    uint8_t ctrl5_val;
+    TUYA_CALL_ERR_RETURN(read_i2c_register(0x24, &ctrl5_val, 1, IIC_RETRY_COUNT));
+    ctrl5_val |= (1 << 2);  // LIR_INT2=1（锁存INT2中断）
+    TUYA_CALL_ERR_RETURN(write_i2c_register(0x24, ctrl5_val, IIC_RETRY_COUNT));
+    tkl_system_sleep(IIC_RW_TIMEOUT_MS);
+
+    return OPRT_OK;
+}
+
+
+
+
+
+
 /**
  * @brief 软复位LIS3DH传感器
  * @return OPERATE_RET 操作结果
@@ -313,11 +436,11 @@ STATIC INT_T bm_imu_get_acc_axes_raw(bm_imu_axes_raw_t* buff)
     temp_data.AXIS_X -= zero_offset.AXIS_X;
     temp_data.AXIS_Y -= zero_offset.AXIS_Y;
     temp_data.AXIS_Z -= zero_offset.AXIS_Z;
-    
+
     // 低通滤波
-    filter_x = low_pass_filter(temp_data.AXIS_X, filter_x, 0.1f);
-    filter_y = low_pass_filter(temp_data.AXIS_Y, filter_y, 0.1f);
-    filter_z = low_pass_filter(temp_data.AXIS_Z, filter_z, 0.1f);
+    filter_x = low_pass_filter(temp_data.AXIS_X, filter_x, 0.3f);
+    filter_y = low_pass_filter(temp_data.AXIS_Y, filter_y, 0.3f);
+    filter_z = low_pass_filter(temp_data.AXIS_Z, filter_z, 0.3f);
     
     buff->AXIS_X = filter_x;
     buff->AXIS_Y = filter_y;
@@ -473,12 +596,18 @@ STATIC VOID_T bm_imu_task(VOID_T *args)
     if (!is_calibrated) {
         if (bm_imu_zero_calibration(100) == OPRT_OK) {
             is_calibrated = TRUE;
+            TAL_PR_DEBUG("[%s %d]+++++++++++++Zero calibration success",__func__, __LINE__);
         } else {
-            TAL_PR_ERR("Zero calibration failed");
+            TAL_PR_DEBUG("[%s %d]+++++++++++++Zero calibration failed",__func__, __LINE__);
         }
     }
     
     while(1) {
+        if (tkl_semaphore_wait(semHandle, 0xffffffff) != OPRT_OK) {
+            continue;
+        }
+        TAL_PR_DEBUG("[%s %d]+++++++++++++",__func__, __LINE__);
+        TUYA_CALL_ERR_LOG(tkl_gpio_irq_disable(BM_IMU_IRQ));
         // 读取数据
         rt = bm_imu_get_acc_axes_raw(&data);
         if (rt == OPRT_OK) {
@@ -502,15 +631,23 @@ STATIC VOID_T bm_imu_task(VOID_T *args)
             
             TAL_PR_DEBUG("[%s %d] accel:[%dmg,%dmg,%dmg], orientation:0x%02X", 
                        __func__, __LINE__, x_mg, y_mg, z_mg, imu_orientation);
+            if (orientation_detect_count % 2 == 0)
+                ty_ai_toy_alert(TOY_ALART_TYPE_BM_SHAKE1, TRUE);
+            else
+                ty_ai_toy_alert(TOY_ALART_TYPE_BM_SHAKE2, TRUE);
+            tkl_system_sleep(1000);
         } else {
             TAL_PR_ERR("Read IMU data failed, err: %d", rt);
         }
-        
-        // 控制采样频率
-        tkl_system_sleep(sample_interval);
+
+        TUYA_CALL_ERR_LOG(tkl_gpio_irq_enable(BM_IMU_IRQ));
     }
 }
 
+VOID bm_imu_irq_fun(VOID *args)
+{
+    tal_semaphore_post(semHandle);
+}
 
 INT_T bm_app_imu_init()
 {
@@ -525,6 +662,37 @@ INT_T bm_app_imu_init()
         return rt;
     }
 
+    rt = tal_semaphore_create_init(&semHandle, 0,1);
+    if(rt != OPRT_OK) {
+        TAL_PR_ERR("Create I2C semhandle failed, err=%d", rt);
+        TUYA_CALL_ERR_LOG(tal_mutex_release(i2c_mutex));
+        return rt;
+    }
+
+    TUYA_GPIO_BASE_CFG_T gpio_cfg;
+    gpio_cfg.mode = TUYA_GPIO_PULLDOWN;
+    gpio_cfg.direct = TUYA_GPIO_INPUT;
+    gpio_cfg.level = TUYA_GPIO_LEVEL_LOW;
+    rt = tal_gpio_init(BM_IMU_IRQ, &gpio_cfg);
+    if(OPRT_OK != rt) {
+        TAL_PR_ERR("tal_gpio_init err:%d",rt);
+        TUYA_CALL_ERR_LOG(tal_mutex_release(i2c_mutex));
+        TUYA_CALL_ERR_LOG(tal_semaphore_release(semHandle));
+        return rt;
+    }
+
+    TUYA_GPIO_IRQ_T irq_cfg;
+    irq_cfg.mode = TUYA_GPIO_IRQ_RISE;
+    irq_cfg.cb = bm_imu_irq_fun;
+    rt = tal_gpio_irq_init(BM_IMU_IRQ, &irq_cfg);
+    if(OPRT_OK != rt) {
+        TAL_PR_ERR("tal_gpio_irq_init err:%d",rt);
+        TUYA_CALL_ERR_LOG(tal_mutex_release(i2c_mutex));
+        TUYA_CALL_ERR_LOG(tal_semaphore_release(semHandle));
+        return rt;
+    }
+    TUYA_CALL_ERR_LOG(tkl_gpio_irq_enable(BM_IMU_IRQ));
+
     // I2C配置
     TUYA_IIC_BASE_CFG_T sg_i2c_cfg = {
         .addr_width = TUYA_IIC_ADDRESS_7BIT,
@@ -533,13 +701,15 @@ INT_T bm_app_imu_init()
     };
 
     // 配置I2C引脚
-    tkl_io_pinmux_config(TUYA_GPIO_NUM_38, TUYA_IIC1_SCL);
-    tkl_io_pinmux_config(TUYA_GPIO_NUM_39, TUYA_IIC1_SDA);
+    tkl_io_pinmux_config(BM_IMU_IIC_SCL, TUYA_IIC1_SCL);
+    tkl_io_pinmux_config(BM_IMU_IIC_SDA, TUYA_IIC1_SDA);
     
     // 初始化I2C
     rt = tkl_i2c_init(BM_IMU_I2C_NUM_ID, &sg_i2c_cfg);
     if (rt != OPRT_OK) {
         TAL_PR_ERR("I2C initialization failed, err: %d", rt);
+        TUYA_CALL_ERR_LOG(tal_mutex_release(i2c_mutex));
+        TUYA_CALL_ERR_LOG(tal_semaphore_release(semHandle));
         return rt;
     }
 
@@ -580,6 +750,12 @@ INT_T bm_app_imu_init()
         goto EXIT;
     }
 
+    rt = bm_imu_set_int2();
+    if (rt != OPRT_OK) {
+        TAL_PR_ERR("bm_imu_set_int2 failed, err: %d", rt);
+        goto EXIT;
+    }
+
     // 创建数据采集线程
     THREAD_CFG_T thread_cfg = {
         .thrdname = "imu_task",
@@ -591,21 +767,25 @@ INT_T bm_app_imu_init()
         TAL_PR_ERR("tal_thread_create_and_start failed, err: %d", rt);
         goto EXIT;
     }
-    TAL_PR_DEBUG("[%s %d]+++++++++++++",__func__, __LINE__);
+    TAL_PR_DEBUG("[%s %d]+++++++++++++init imu end",__func__, __LINE__);
 
     return OPRT_OK;
-    
+
 EXIT:
-    tkl_i2c_deinit(BM_IMU_I2C_NUM_ID);
+    TUYA_CALL_ERR_LOG(tal_mutex_release(i2c_mutex));
+    TUYA_CALL_ERR_LOG(tal_semaphore_release(semHandle));
+    TUYA_CALL_ERR_LOG(tkl_i2c_deinit(BM_IMU_I2C_NUM_ID));
     return rt;
 }
 
 
 void bm_app_imu_deinit(void)
 {
-    tal_thread_delete(imu_task_handle);
-    tkl_i2c_deinit(BM_IMU_I2C_NUM_ID);
-    tal_mutex_destroy(i2c_mutex);
+    OPERATE_RET rt = OPRT_OK;
+    TUYA_CALL_ERR_LOG(tal_thread_delete(imu_task_handle));
+    TUYA_CALL_ERR_LOG(tkl_i2c_deinit(BM_IMU_I2C_NUM_ID));
+    TUYA_CALL_ERR_LOG(tal_mutex_release(i2c_mutex));
+    TUYA_CALL_ERR_LOG(tal_semaphore_release(semHandle));
     return;
 }
 

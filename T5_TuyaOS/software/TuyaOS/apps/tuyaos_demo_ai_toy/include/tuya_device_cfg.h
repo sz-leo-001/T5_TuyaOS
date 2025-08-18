@@ -87,6 +87,11 @@ extern "C" {
     .led_pin = TUYA_GPIO_NUM_8, \
     .trigger_mode = TY_AI_DEFAULT_CHAT_MODE, \
 }
+
+#define BM_IMU_IRQ           TUYA_GPIO_NUM_25
+#define BM_IMU_IIC_SCL       TUYA_GPIO_NUM_38
+#define BM_IMU_IIC_SDA       TUYA_GPIO_NUM_39
+
 #else
 #define TY_AI_TOY_CFG_DEFAULT { \
     .audio_trigger_pin = TUYA_GPIO_NUM_12, \

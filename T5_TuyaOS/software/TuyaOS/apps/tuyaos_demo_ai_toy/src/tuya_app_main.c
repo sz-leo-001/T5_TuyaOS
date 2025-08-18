@@ -41,6 +41,7 @@
 #include "app_key.h"
 #include "bm_os_ota.h"
 #include "bm_app_voice.h"
+#include "bm_app_imu.h"
 
 #if defined(T5AI_BOARD_CELLULAR) && (T5AI_BOARD_CELLULAR == 1)
 #include "tal_cellular.h"
@@ -610,10 +611,9 @@ STATIC VOID_T user_main(VOID_T)
 
     TUYA_CALL_ERR_LOG(__soc_device_init());
     app_voice_init();
-
-//#if defined(T5AI_BOARD_EVB) && T5AI_BOARD_EVB == 1
     TUYA_CALL_ERR_LOG(tuya_ai_toy_battery_init());
-//#endif
+    TUYA_CALL_ERR_LOG(bm_app_imu_init());
+
 
 #if defined(ENABLE_TUYA_CAMERA) && ENABLE_TUYA_CAMERA == 1
     tuya_ai_camera_init();
