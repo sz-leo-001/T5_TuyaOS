@@ -16,7 +16,8 @@ Copyright(C),2018-2020, 涂鸦科技 www.tuya.comm
 extern "C" {
 #endif
 
-#define T5AI_BOARD 1
+#define T5AI_BM 1
+// CONFIG_T5AI_BOARD is not set
 // CONFIG_T5AI_BOARD_CELLULAR is not set
 // CONFIG_T5AI_BOARD_EYES is not set
 // CONFIG_T5AI_BOARD_EVB is not set

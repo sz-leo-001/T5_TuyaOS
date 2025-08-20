@@ -50,7 +50,6 @@ extern "C" {
 // enable ai audio analysis
 #define ENABLE_AUDIO_ANALYSIS 0
 
-#define BM_T5AI_BOARD               1
 #define BM_RMS_VOLUME               1
 
 /**
@@ -60,11 +59,11 @@ extern "C" {
 #define GFW_FIRMWARE_KEY_TY "keyw3ajh4nytqpuk"
 #define GFW_FIRMWARE_KEY "keyfqaeurftaekfg"
 
-#if defined(T5AI_BOARD) && T5AI_BOARD == 1
-#define LCD_DEV_NAME     "ili9488"
-#define LCD_WIDTH        320
-#define LCD_HEIGHT       480
-#define LCD_ROTATION     TKL_DISP_ROTATION_0
+#if defined(T5AI_BM) && T5AI_BM == 1
+#define LCD_DEV_NAME     "gc9a01"
+#define LCD_WIDTH        128
+#define LCD_HEIGHT       128
+#define LCD_ROTATION     TKL_DISP_ROTATION_180
 #define LCD_FPS          10
 
 #define BM_VOICE_POWER_EN       TUYA_GPIO_NUM_47
@@ -80,7 +79,10 @@ extern "C" {
 #define BM_T5_POWER_PIN         TUYA_GPIO_NUM_18
 #define LONE_PRESS_TIME         3000 // long press time, uint: ms
 
-#if defined(BM_T5AI_BOARD) && BM_T5AI_BOARD == 1
+#define BM_IMU_IRQ           TUYA_GPIO_NUM_25
+#define BM_IMU_IIC_SCL       TUYA_GPIO_NUM_38
+#define BM_IMU_IIC_SDA       TUYA_GPIO_NUM_39
+
 #define TY_AI_TOY_CFG_DEFAULT { \
     .audio_trigger_pin = BM_T5_KEY_PIN, \
     .spk_en_pin = TUYA_GPIO_NUM_27, \
@@ -88,18 +90,20 @@ extern "C" {
     .trigger_mode = TY_AI_DEFAULT_CHAT_MODE, \
 }
 
-#define BM_IMU_IRQ           TUYA_GPIO_NUM_25
-#define BM_IMU_IIC_SCL       TUYA_GPIO_NUM_38
-#define BM_IMU_IIC_SDA       TUYA_GPIO_NUM_39
+#elif defined(T5AI_BOARD) && T5AI_BOARD == 1
+#define LCD_DEV_NAME     "ili9488"
+#define LCD_WIDTH        320
+#define LCD_HEIGHT       480
+#define LCD_ROTATION     TKL_DISP_ROTATION_0
+#define LCD_FPS          10
 
-#else
 #define TY_AI_TOY_CFG_DEFAULT { \
     .audio_trigger_pin = TUYA_GPIO_NUM_12, \
     .spk_en_pin = TUYA_GPIO_NUM_28, \
     .led_pin = TUYA_GPIO_NUM_1, \
     .trigger_mode = TY_AI_DEFAULT_CHAT_MODE, \
 }
-#endif
+
 #elif  defined(T5AI_BOARD_EYES) && T5AI_BOARD_EYES == 1
 #define LCD_DEV_NAME     "st7735s"
 #define LCD_WIDTH        128

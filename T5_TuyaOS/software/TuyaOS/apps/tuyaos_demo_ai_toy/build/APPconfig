@@ -10,7 +10,10 @@ menuconfig APP_CONFIG
     config T5_BOARD_TYPE
     choice
     prompt "T5_BOARD_TYPE choice"
-    default T5AI_BOARD
+    default T5AI_BM
+
+    config T5AI_BM
+        bool "T5AI_BM"
 
     config T5AI_BOARD
         bool "T5AI_BOARD"
@@ -34,7 +37,7 @@ menuconfig APP_CONFIG
         select LV_COLOR_16_SWAP
     endchoice
 
-    if (T5AI_BOARD || T5AI_BOARD_EYES || T5AI_BOARD_ROBOT)
+    if (T5AI_BOARD || T5AI_BOARD_EYES || T5AI_BOARD_ROBOT || T5AI_BM)
         config ENABLE_TUYA_CAMERA
             bool "ENABLE_TUYA_CAMERA"
             default n

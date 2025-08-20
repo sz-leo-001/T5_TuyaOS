@@ -1,4 +1,5 @@
-#define T5AI_BOARD 1
+#define T5AI_BM 1
+// CONFIG_T5AI_BOARD is not set
 // CONFIG_T5AI_BOARD_CELLULAR is not set
 // CONFIG_T5AI_BOARD_EYES is not set
 // CONFIG_T5AI_BOARD_EVB is not set
