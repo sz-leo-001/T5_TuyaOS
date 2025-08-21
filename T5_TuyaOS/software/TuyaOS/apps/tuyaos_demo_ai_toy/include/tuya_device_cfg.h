@@ -80,9 +80,9 @@ extern "C" {
 #define TUYA_POWER_ADC_CH               2               //5
 
 #if defined(T5AI_BM) && T5AI_BM == 1
-    #define LCD_DEV_NAME                    "gc9a01"
+    #define LCD_DEV_NAME                    "gc9d01"
 	#define LCD_WIDTH        				240
-	#define LCD_HEIGHT       				240
+	#define LCD_HEIGHT       				320
 	#define LCD_ROTATION     				TKL_DISP_ROTATION_0
 	#define LCD_FPS          				15
 

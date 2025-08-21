@@ -130,7 +130,9 @@ extern const lcd_device_t lcd_device_st7796u;
 #if CONFIG_LCD_SPI_GC9A01
 extern const lcd_device_t lcd_device_gc9a01;
 #endif
-extern const lcd_device_t lcd_device_gc9d01;
+
+extern const lcd_device_t lcd_device_gc9307c;
+
 void lcd_panel_devices_init(void);
 
 

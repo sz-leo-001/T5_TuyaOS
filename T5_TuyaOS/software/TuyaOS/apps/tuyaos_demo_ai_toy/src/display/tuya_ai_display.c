@@ -59,6 +59,8 @@ void tuya_ui_init(void)
 {
 #if defined(T5AI_BOARD) && T5AI_BOARD == 1
     tuya_wechat_init();
+#elif  defined(T5AI_BM) && T5AI_BM == 1
+    tuya_eyes_init();
 #elif  defined(T5AI_BOARD_EYES) && T5AI_BOARD_EYES == 1
     tuya_eyes_init();
 #elif (defined(T5AI_BOARD_EVB) && T5AI_BOARD_EVB == 1) || (defined(T5AI_BOARD_EVB_PRO) && T5AI_BOARD_EVB_PRO == 1)
@@ -72,6 +74,8 @@ void tuya_ui_app(TY_DISPLAY_MSG_T *msg)
 {
 #if defined(T5AI_BOARD) && T5AI_BOARD == 1
     tuya_wechat_app(msg);
+#elif  defined(T5AI_BM) && T5AI_BM == 1
+    tuya_eyes_app(msg);
 #elif  defined(T5AI_BOARD_EYES) && T5AI_BOARD_EYES == 1
     tuya_eyes_app(msg);
 #elif (defined(T5AI_BOARD_EVB) && T5AI_BOARD_EVB == 1) || (defined(T5AI_BOARD_EVB_PRO) && T5AI_BOARD_EVB_PRO == 1)
@@ -105,6 +109,38 @@ void tuya_board_lcd_init(TKL_DISP_INFO_S *lcd)
 
     lcd->ll_ctrl.rst_pin            = TUYA_GPIO_NUM_53;
     lcd->ll_ctrl.rst_active_level   = TUYA_GPIO_LEVEL_LOW;
+#elif  defined(T5AI_BM) && T5AI_BM == 1
+    lcd->ll_ctrl.power_ctrl_pin     = TUYA_GPIO_NUM_MAX;     // no lcd ldo
+
+    lcd->ll_ctrl.bl.io              = TUYA_GPIO_NUM_26;
+    lcd->ll_ctrl.bl.mode            = TKL_DISP_BL_GPIO;
+    lcd->ll_ctrl.bl.active_level    = TUYA_GPIO_LEVEL_HIGH;
+
+    lcd->ll_ctrl.dc_pin             = TUYA_GPIO_NUM_9;
+    lcd->ll_ctrl.dc_cmd_level       = TUYA_GPIO_LEVEL_LOW;
+
+    lcd->ll_ctrl.rst_pin            = TUYA_GPIO_NUM_28;
+    lcd->ll_ctrl.rst_active_level   = TUYA_GPIO_LEVEL_LOW;
+
+    lcd->ll_ctrl.spi.clk            = TUYA_GPIO_NUM_14;
+    lcd->ll_ctrl.spi.csx            = TUYA_GPIO_NUM_15;
+    lcd->ll_ctrl.spi.sda            = TUYA_GPIO_NUM_16;
+    lcd->ll_ctrl.spi.rst_mode       = TKL_DISP_GPIO_RESET;
+    lcd->ll_ctrl.spi.rst            = 0xff;        
+
+    lcd->ll_ctrl.tp.tp_i2c_clk      = TUYA_GPIO_NUM_MAX;
+    lcd->ll_ctrl.tp.tp_i2c_sda      = TUYA_GPIO_NUM_MAX;
+    lcd->ll_ctrl.tp.tp_rst          = TUYA_GPIO_NUM_MAX;
+    lcd->ll_ctrl.tp.tp_intr         = TUYA_GPIO_NUM_MAX;
+
+    lcd->ll_ctrl.spi_using_qspi     = FALSE;
+
+    //! update dual spi screen
+    // lcd->ll_ctrl.dc_pin1            = TUYA_GPIO_NUM_5;
+    // lcd->ll_ctrl.dc_cmd_level1      = TUYA_GPIO_LEVEL_LOW;
+    // lcd->ll_ctrl.rst_pin1           = TUYA_GPIO_NUM_45;
+    // lcd->ll_ctrl.rst_active_level1  = TUYA_GPIO_LEVEL_LOW;
+    // lcd->ll_ctrl.screen_num         = 2;
 
 #elif  defined(T5AI_BOARD_EYES) && T5AI_BOARD_EYES == 1
     lcd->ll_ctrl.power_ctrl_pin     = TUYA_GPIO_NUM_MAX;     // no lcd ldo
