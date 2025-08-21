@@ -122,6 +122,8 @@ typedef enum
 	EVENT_AUD_VOC_TX_DEBUG_REQ,			/**< dump tx data */
 	EVENT_AUD_VOC_RX_DEBUG_REQ,			/**< dump rx data */
 	EVENT_AUD_VOC_AEC_DEBUG_REQ, 		/**< dump aec data */
+	EVENT_AUD_VOC_VAD_START,			// TUYA
+	EVENT_AUD_VOC_VAD_STOP,
 	/* UAC op */
 	EVENT_AUD_UAC_REGIS_CONT_STATE_CB_REQ,		/**< register uac mic and speaker connect state callback */
 	EVENT_AUD_UAC_CONT_REQ,						/**< recover uac status after uac automatically connect */

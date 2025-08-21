@@ -1,7 +1,6 @@
 #include "lvgl/lvgl.h"
+#include "gui_common.h"
 #include "tuya_ai_display.h"
-#include "font_awesome_symbols.h"
-
 
 #define SCREEN_WIDTH  LCD_WIDTH
 #define SCREEN_HEIGHT LCD_HEIGHT
@@ -18,38 +17,7 @@ lv_obj_t* title;
 static  lv_obj_t    *status_bar_ ;
 static  lv_obj_t    *network_label_;
 static  lv_obj_t    *status_label_;
-static  lv_obj_t    *mute_label_;
-static  lv_obj_t    *notification_label_;
-
-static uint8_t lang = TY_AI_DEFAULT_LANG;
-static uint8_t mode = TY_AI_DEFAULT_CHAT_MODE;
-
-static const char* chat_mode_str[] = {
-    "长按", "LongPress",
-    "按键", "ShortPress",
-    "唤醒", "Keyword",
-    "随意", "Free",
-};
-
-#define PROVISIONING    chat_status_str[0  + lang]
-#define INITIALIZING    chat_status_str[2  + lang]
-#define STANDBY         chat_status_str[6  + lang]
-#define LISTENING       chat_status_str[8  + lang]
-#define UPLOADING       chat_status_str[10 + lang]
-#define THINKING        chat_status_str[12 + lang]
-#define SPEAKING        chat_status_str[14 + lang]
-
-
-static const char* chat_status_str[] = {
-    "配网中...",    "Provisioning",
-    "初始化...",    "Initializing",
-    "连接中...",    "Connecting",
-    "待命",         "Waiting",
-    "聆听中...",    "Listening",
-    "上传中...",    "Uploading",
-    "思考中...",    "Thinking",
-    "说话中...",    "Speaking",
-};
+static  lv_obj_t    *mode_label_;
 
 
 /* 计算动态气泡宽度 */
@@ -63,6 +31,8 @@ LV_IMG_DECLARE(user);
 LV_FONT_DECLARE(font_awesome_20_4);
 
 #define AI_MESSAGE_FONT    &puhui_3bp_18
+
+static void SetStatus(uint8_t stat);
 
 /* 创建消息元素 */
 void create_message(const char* text, bool is_ai) {
@@ -222,16 +192,16 @@ void create_ai_chat_ui(void) {
     lv_obj_set_style_pad_right(status_bar_, 5, 0);
     lv_obj_set_flex_align( status_bar_, LV_FLEX_ALIGN_CENTER,  LV_FLEX_ALIGN_CENTER,  LV_FLEX_ALIGN_CENTER);
 
-    notification_label_ = lv_label_create(status_bar_);
-    lv_obj_set_style_text_align(notification_label_, LV_TEXT_ALIGN_LEFT, 0);
-    lv_label_set_text(notification_label_, chat_mode_str[mode*2 + lang]);
+    mode_label_ = lv_label_create(status_bar_);
+    lv_obj_set_style_text_align(mode_label_, LV_TEXT_ALIGN_LEFT, 0);
+    lv_label_set_text(mode_label_, gui_mode_desc_get(0));
 
     // status = 0;
     status_label_ = lv_label_create(status_bar_);
     lv_obj_set_flex_grow(status_label_, 1);
     lv_label_set_long_mode(status_label_, LV_LABEL_LONG_SCROLL_CIRCULAR);
     lv_obj_set_style_text_align(status_label_, LV_TEXT_ALIGN_CENTER, 0);
-    lv_label_set_text(status_label_, INITIALIZING);
+    SetStatus(GUI_STAT_INIT);
 
     network_label_ = lv_label_create(status_bar_);
     lv_obj_set_style_text_font(network_label_, &font_awesome_20_4, 0);
@@ -261,12 +231,19 @@ void tuya_wechat_init(void)
     create_message("hi, 你好啊，我是涂鸭鸭", true);
 }
 
-static void SetStatus(const char* status) {
+static void SetStatus(uint8_t stat) 
+{
     if (status_label_ == NULL) {
         return;
     }
-    bk_printf("set status %s\n", status);
-    lv_label_set_text(status_label_, status);
+
+    char *text;
+
+    if (OPRT_OK != gui_status_desc_get(stat, &text, NULL)) {
+        return;
+    }
+
+    lv_label_set_text(status_label_, text);
 }
 
 
@@ -285,13 +262,9 @@ void tuya_wechat_app(TY_DISPLAY_MSG_T *msg)
     switch (msg->type) {
 
     case TY_DISPLAY_TP_LANGUAGE:
-        bk_printf("recv language %d\n", msg->data[0]);
-        if (msg->data[0] != lang) {
-            lang = msg->data[0]; 
-            // bk_printf("language change to %d, update status to %s, mode to %s\n", lang, chat_status_str[status * 2 + lang], chat_mode_str[mode * 2 + lang]);
-            SetStatus(INITIALIZING);    
-            lv_label_set_text(notification_label_, chat_mode_str[mode*2 + lang]);
-        }
+        gui_lang_set(msg->data[0]);
+        SetStatus(GUI_STAT_INIT);
+        lv_label_set_text(mode_label_, gui_mode_desc_get(0));
         break;
 
     case TY_DISPLAY_TP_HUMAN_CHAT:
@@ -300,8 +273,6 @@ void tuya_wechat_app(TY_DISPLAY_MSG_T *msg)
         break;
 
     case TY_DISPLAY_TP_AI_CHAT:
-        // create_message(msg->data, TRUE);
-        // bk_printf("ai speaking %d", ai_speaking);
         if (!ai_speaking) {
             label = create_dyanmic_message();
             ai_speaking = TRUE;
@@ -322,44 +293,29 @@ void tuya_wechat_app(TY_DISPLAY_MSG_T *msg)
         break;
 
     case TY_DISPLAY_TP_STAT_ONLINE:
-        SetStatus(STANDBY);
+        SetStatus(GUI_STAT_IDLE);
         create_message(netok_txet, TRUE);
         break;
 
-    case TY_DISPLAY_TP_CHAT_STAT: {
-        switch (msg->data[0]) {
+    case TY_DISPLAY_TP_CHAT_STAT:
+        SetStatus(msg->data[0]);
+        break;
 
-        case 0: SetStatus(STANDBY);  break;
-            
-        case 1:  SetStatus(LISTENING);  break;
-            
-        case 2: SetStatus(UPLOADING);  break;
-
-        case 3: SetStatus(THINKING);  break;
-
-        case 4: SetStatus(SPEAKING);  break;
-        }
-    } break;
- 
     case TY_DISPLAY_TP_STAT_SLEEP:
-        SetStatus(STANDBY);
+        SetStatus(GUI_STAT_IDLE);
         break;
 
     case TY_DISPLAY_TP_STAT_NET:
-        if (msg->data[0]) {
-            lv_label_set_text(network_label_, FONT_AWESOME_WIFI);
-        } else {
-            lv_label_set_text(network_label_, FONT_AWESOME_WIFI_OFF); 
-        } 
+        lv_label_set_text(network_label_, gui_wifi_level_get(msg->data[0]));
         break;
 
     case TY_DISPLAY_TP_CHAT_MODE: 
-        lv_label_set_text(notification_label_, chat_mode_str[msg->data[0] * 2 + lang]); 
-        SetStatus(STANDBY);
+        lv_label_set_text(mode_label_, gui_mode_desc_get(msg->data[0])); 
+        SetStatus(GUI_STAT_IDLE);
         break;
 
     case TY_DISPLAY_TP_STAT_NETCFG:
-        SetStatus(PROVISIONING);
+        SetStatus(GUI_STAT_PROV);
         create_message(netcfg_txet, TRUE);
         break;
 

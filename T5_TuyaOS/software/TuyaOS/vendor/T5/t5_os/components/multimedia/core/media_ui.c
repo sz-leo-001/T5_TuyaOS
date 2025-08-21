@@ -45,7 +45,7 @@
 #define LOGE(...) BK_LOGE(TAG, ##__VA_ARGS__)
 #define LOGD(...) BK_LOGD(TAG, ##__VA_ARGS__)
 
-#define DEBUG_INTERVAL (2)
+#define DEBUG_INTERVAL (10)   // TUYA
 
 media_debug_t *media_debug = NULL;
 media_debug_t *media_debug_cached = NULL;

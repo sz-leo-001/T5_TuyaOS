@@ -29,8 +29,8 @@
 #include "tuya_ai_agent.h"
 #include "tuya_ai_input.h"
 
-#define MAX_DATA_BUF_SIZE (2 * 1024)
-#define MAX_VAD_RINGBUF_SIZE (16 * 1024)
+#define MAX_DATA_BUF_SIZE (4 * 1024)
+#define MAX_VAD_RINGBUF_SIZE (32 * 1024)
 #define VAD_ACTIVE_CHECK_TIMEOUT (ai_vad_ctx.cfg.vad_end_threshold_ms)
 #define VAD_HOLDING_TIMEOUT (ai_vad_ctx.cfg.wakeup_timeout_s * 1000)
 
@@ -143,8 +143,11 @@ OPERATE_RET ai_demo_vad_start(VOID)
         return OPRT_OK;
     }
 
+    tal_mutex_lock(ai_vad_ctx.ringbuf_mutex);
     ai_vad_ctx.state = VAD_STATE_START;
     ai_vad_ctx.state_cb(ai_vad_ctx.state);
+    tal_mutex_unlock(ai_vad_ctx.ringbuf_mutex);
+
     return tkl_vad_start();
 }
 
@@ -159,11 +162,11 @@ OPERATE_RET ai_demo_vad_stop(VOID)
     tal_mutex_lock(ai_vad_ctx.ringbuf_mutex);
     tuya_ring_buff_reset(ai_vad_ctx.ringbuf); // clear ringbuf
     ai_vad_ctx.state = VAD_STATE_IDLE;
-    tal_mutex_unlock(ai_vad_ctx.ringbuf_mutex);
-
     tal_sw_timer_stop(ai_vad_ctx.vad_active_timer);
     tal_sw_timer_stop(ai_vad_ctx.vad_holding_timer);
     ai_vad_ctx.state_cb(ai_vad_ctx.state);
+    tal_mutex_unlock(ai_vad_ctx.ringbuf_mutex);
+
     return tkl_vad_stop();
 }
 

@@ -185,6 +185,35 @@ uint32_t aud_intf_vad_flag_get(void)
 {
 	return aud_intf_vad_flag;
 }
+//TUYA
+int aud_intf_vad_flag_start(void)
+{
+	bk_err_t ret = BK_OK;
+
+	aud_intf_vad_flag = 0;
+
+	ret = mailbox_media_aud_send_msg(EVENT_AUD_VOC_VAD_START, NULL);
+	if (ret != BK_OK) {
+		LOGE("%s, %d, fail, result: %d \n", __func__, __LINE__, ret);
+	} 
+
+	return ret;
+}
+
+int aud_intf_vad_flag_stop(void)
+{
+	bk_err_t ret = BK_OK;
+
+	aud_intf_vad_flag = 0;
+
+	ret = mailbox_media_aud_send_msg(EVENT_AUD_VOC_VAD_STOP, NULL);
+	if (ret != BK_OK) {
+		LOGE("%s, %d, fail, result: %d \n", __func__, __LINE__, ret);
+	} 
+
+	return ret;
+}
+
 static void aud_intf_main(beken_thread_arg_t param_data)
 {
 	bk_err_t ret = BK_OK;
@@ -638,6 +667,15 @@ bk_err_t bk_aud_intf_set_aec_para(aud_intf_voc_aec_para_t aec_para, uint32_t val
 			aud_intf_info.voc_info.aec_setup->init_flags = value;
 			break;
 
+        case AUD_INTF_VOC_VAD_SPTHR: {
+            // spthr_idx[8] || rev[8] || value[16]
+            uint8_t spthr_idx = (value >> 24) & 0xFF;
+            if (spthr_idx >= 14)
+                spthr_idx = 13;
+            aud_intf_info.voc_info.aec_setup->SPthr[spthr_idx] = (int16)(value & 0xFFFF);
+        }
+            break;
+
 		default:
 			break;
 	}
@@ -648,7 +686,60 @@ bk_err_t bk_aud_intf_set_aec_para(aud_intf_voc_aec_para_t aec_para, uint32_t val
 	return ret;
 }
 
-bk_err_t bk_aud_intf_get_aec_para(void)
+bk_err_t bk_aud_intf_get_aec_para(aud_intf_voc_aec_para_t aec_para, uint32_t *value)
+{
+	/*check aec status */
+	if (aud_intf_info.voc_status == AUD_INTF_VOC_STA_NULL || !value)
+		return BK_ERR_AUD_INTF_STA;
+
+    // FIXME: should return the aec parameter value from driver instead of using the value in aud_intf_info
+    switch (aec_para) {
+        case AUD_INTF_VOC_AEC_MIC_DELAY:
+            *value = aud_intf_info.voc_info.aec_setup->mic_delay;
+            break;
+        case AUD_INTF_VOC_AEC_EC_DEPTH:
+            *value = aud_intf_info.voc_info.aec_setup->ec_depth;
+            break;
+        case AUD_INTF_VOC_AEC_REF_SCALE:
+            *value = aud_intf_info.voc_info.aec_setup->ref_scale;
+            break;
+        case AUD_INTF_VOC_AEC_VOICE_VOL:
+            *value = aud_intf_info.voc_info.aec_setup->voice_vol;
+            break;
+        case AUD_INTF_VOC_AEC_TXRX_THR:
+            *value = aud_intf_info.voc_info.aec_setup->TxRxThr;
+            break;
+        case AUD_INTF_VOC_AEC_TXRX_FLR:
+            *value = aud_intf_info.voc_info.aec_setup->TxRxFlr;
+            break;
+        case AUD_INTF_VOC_AEC_NS_LEVEL:
+            *value = aud_intf_info.voc_info.aec_setup->ns_level;
+            break;
+        case AUD_INTF_VOC_AEC_NS_PARA:
+            *value = aud_intf_info.voc_info.aec_setup->ns_para;
+            break;
+        case AUD_INTF_VOC_AEC_DRC:
+            *value = aud_intf_info.voc_info.aec_setup->drc;
+            break;
+        case AUD_INTF_VOC_AEC_INIT_FLAG:
+            *value = aud_intf_info.voc_info.aec_setup->init_flags;
+            break;
+        case AUD_INTF_VOC_VAD_SPTHR: {
+            // spthr_idx[8] || rev[8] || value[16]
+            uint8_t spthr_idx = (*value >> 24) & 0xFF;
+            if (spthr_idx >= 14)
+                spthr_idx = 13;
+            *value = (spthr_idx << 24) | ((uint16_t)aud_intf_info.voc_info.aec_setup->SPthr[spthr_idx] & 0xFFFF);
+        }
+            break;
+        default:
+            return BK_ERR_AUD_INTF_PARAM;
+    }
+
+    return BK_OK;
+}
+
+bk_err_t bk_aud_intf_dump_aec_para(void)
 {
 	/*check aec status */
 	if (aud_intf_info.voc_status == AUD_INTF_VOC_STA_NULL)

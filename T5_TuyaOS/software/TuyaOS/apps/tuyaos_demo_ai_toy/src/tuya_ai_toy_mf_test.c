@@ -14,7 +14,9 @@
 #include "tkl_audio.h"
 #include "tuya_ringbuf.h"
 #include "tuya_speaker_service.h"
+#include "tuya_device_cfg.h"
 // #include "t5_mp3_player.h"
+
 
 #define PRODUCT_TEST_WIFI "ty_ai_mf_test"
 #define PRODUCT_TEST_WIFI_1 "ty_ai_mf_test_1"
@@ -125,17 +127,7 @@ typedef struct {
     PT_CMD_FUNC_CB func;
 } PROD_TEST_OP_S;
 
-#ifndef TUYA_AI_TOY_LED
-#define TUYA_AI_TOY_LED     TUYA_GPIO_NUM_8
-#endif
-#ifndef TUYA_AI_TOY_CHARGE
-#if defined(T5AI_BOARD_CELLULAR) && (T5AI_BOARD_CELLULAR == 1)
-#define TUYA_AI_TOY_CHARGE  TUYA_GPIO_NUM_20
-#else
-#define TUYA_AI_TOY_CHARGE  TUYA_GPIO_NUM_21
-#endif
-#endif
-STATIC TUYA_GPIO_NUM_E key_gpios[] = {TUYA_GPIO_NUM_12, TUYA_GPIO_NUM_4};
+STATIC TUYA_GPIO_NUM_E key_gpios[] = {TUYA_AI_TOY_AUDIO_TRIGGER_PIN, TUYA_AI_TOY_SPK_EN_PIN};
 STATIC UCHAR_T key_ids[] = {0, 1};
 STATIC TUYA_GPIO_LEVEL_E key_level[] = {TUYA_GPIO_LEVEL_HIGH, TUYA_GPIO_LEVEL_HIGH};
 STATIC OPERATE_RET gpio_test_start(VOID);
@@ -576,6 +568,8 @@ STATIC OPERATE_RET __pt_entry_pid_test(PT_CMD_DATA_S *cmd_data, UCHAR_T **ret_da
     return rt;
 }
 
+#if defined(TUYA_AI_TOY_BATTERY_ENABLE) || TUYA_AI_TOY_BATTERY_ENABLE == 1
+
 STATIC OPERATE_RET __pt_entry_charger_test(PT_CMD_DATA_S *cmd_data, UCHAR_T **ret_data, USHORT_T *ret_len, UCHAR_T *data_type)
 {
     OPERATE_RET rt = OPRT_OK;
@@ -583,7 +577,7 @@ STATIC OPERATE_RET __pt_entry_charger_test(PT_CMD_DATA_S *cmd_data, UCHAR_T **re
     TUYA_GPIO_LEVEL_E level = TUYA_GPIO_LEVEL_NONE;
     // BOOL_T is_chargeing = FALSE;
 
-    tkl_gpio_read(TUYA_AI_TOY_CHARGE, &level);
+    tkl_gpio_read(TUYA_AI_TOY_CHARGE_PIN, &level);
     // is_chargeing = (level == TUYA_GPIO_LEVEL_LOW);
 
     ret_buf = tal_malloc(128);
@@ -630,14 +624,15 @@ EXIT:
     tuya_ai_toy_battery_uninit();
     return rt;
 }
+#endif
 
 STATIC PT_MODULE_SELF_HANDLE_S pt_self_test_arr[] = {
     { PT_TESTITEM_LOWPOWERMODE,     __pt_entry_lowpower},
     { PT_TESTITEM_PID_TEST,         __pt_entry_pid_test},
-    #if defined(TUYA_AI_TOY_BATTERY_ENABLE) && (TUYA_AI_TOY_BATTERY_ENABLE == 1)
+#if defined(TUYA_AI_TOY_BATTERY_ENABLE) && (TUYA_AI_TOY_BATTERY_ENABLE == 1)
     { PT_TESTITEM_CHARGER_TEST,     __pt_entry_charger_test},
     { PT_TESTITEM_POWERVALUE_TEST,  __pt_entry_powervalue_test},
-    #endif
+#endif
 };
 
 OPERATE_RET ty_ai_prod_test_raw(PT_CMD_DATA_S *cmd_data, UCHAR_T **ret_data, USHORT_T *ret_len, UCHAR_T* data_type)
@@ -882,12 +877,15 @@ STATIC VOID_T __mf_thread_entry(VOID *arg)
     cfg.mode = TUYA_GPIO_PULLDOWN;
     cfg.direct = TUYA_GPIO_OUTPUT;
     cfg.level = TUYA_GPIO_LEVEL_LOW;
-    tkl_gpio_init(TUYA_AI_TOY_LED, &cfg);
+    tkl_gpio_init(TUYA_AI_TOY_LED_PIN, &cfg);
 
+
+#if defined(TUYA_AI_TOY_BATTERY_ENABLE) || TUYA_AI_TOY_BATTERY_ENABLE == 1
     // 充电状态IO
     cfg.direct = TUYA_GPIO_INPUT;
     cfg.mode = TUYA_GPIO_FLOATING;
-    tkl_gpio_init(TUYA_AI_TOY_CHARGE, &cfg);
+    tkl_gpio_init(TUYA_AI_TOY_CHARGE_PIN, &cfg);
+#endif
 
     // init key gpios
     for (UCHAR_T i = 0; i < CNTSOF(key_gpios); i++) {
@@ -939,7 +937,7 @@ STATIC VOID_T __mf_thread_entry(VOID *arg)
                     led_status = 0;
                 }
                 // set led status
-                tkl_gpio_write(TUYA_AI_TOY_LED, led_status);
+                tkl_gpio_write(TUYA_AI_TOY_LED_PIN, led_status);
             }
         }
         // gpio test

@@ -288,7 +288,7 @@ static OPERATE_RET tuya_ipc_cb(TKL_IPC_HANDLE handle, UINT8_T *buf, UINT32_T buf
         OPERATE_RET tkl_audio_ipc_func_cb(TKL_IPC_HANDLE handle, UINT8_T *buf, UINT32_T buf_len);
         tkl_audio_ipc_func_cb(handle, buf, buf_len);
     } else if (msg->type == TKL_IPC_TYPE_AUDIO_ENC) {
-        tkl_audio_enc_resp_handle(handle, buf, buf_len);
+        tkl_audio_enc_ipc_func_cb(handle, buf, buf_len);
     } else {
         // send result
         tkl_ipc_send_no_sync(__ipc_handle[0], &result, sizeof(struct ipc_msg_s));
@@ -301,7 +301,7 @@ static OPERATE_RET tuya_ipc_cb(TKL_IPC_HANDLE handle, UINT8_T *buf, UINT32_T buf
     } else if (msg->type == TKL_IPC_TYPE_LVGL) {
         tkl_lvgl_ipc_func_cb(handle, buf, buf_len);
     } else if (msg->type == TKL_IPC_TYPE_AUDIO_ENC) {
-        tkl_audio_enc_req_handle(handle, buf, buf_len);
+        tkl_audio_enc_ipc_func_cb(handle, buf, buf_len);
     } else {
         extern uint32_t fs_result[2];
         fs_result[0] = msg->buf32[0];

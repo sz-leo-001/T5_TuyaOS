@@ -23,6 +23,9 @@
 // ADC底层用的是20ms的帧长
 #define FRAME_COUNT_PER_SECOND (1000 / DURATION_PER_FRAME)
 
+int aud_intf_vad_flag_stop(void);
+int aud_intf_vad_flag_start(void);
+
 enum {
 	CMD_VAD_START = 1,
 	CMD_VAD_DATA,
@@ -62,6 +65,8 @@ static uint16_t vad_frame_len = 0;
 static uint8_t vad_work_state = VAD_STATE_IDLE;
 static uint8_t is_vad_init = 0;
 static uint8_t *vad_buffer = NULL;
+
+extern uint8_t tuya_vad_enable(void);
 
 static void vad_handle_thread(void *arg)
 {
@@ -137,7 +142,9 @@ static void vad_handle_thread(void *arg)
             break;
 
         case CMD_VAD_CANCEL:
-            if (vad_ptr->auto_stop && vad_work_state != VAD_STATE_WORKING) {
+            if (vad_ptr->auto_stop &&
+                vad_flag == VAD_STATE_IDLE &&
+                vad_flag == TY_VAD_FLAG_VAD_NONE) {
                 os_printf("----vad cancel(ignored)---\r\n");
                 break;
             }
@@ -163,6 +170,10 @@ static void vad_handle_thread(void *arg)
 
 int ty_vad_app_init(const ty_vad_config_t *config)
 {
+    if (!tuya_vad_enable()) {
+        return 0;
+    }
+
     int ret;
     if (vad_ptr != NULL) {
         os_printf("=====already init====\r\n");
@@ -197,6 +208,11 @@ uint8_t ty_vad_app_is_init(void)
 
 int ty_vad_app_start(void)
 {
+    bk_printf("ty_vad_app_start\n");
+
+    if (!tuya_vad_enable()) {
+        return aud_intf_vad_flag_start();
+    }
     if (vad_ptr == NULL)
         return -1;
 
@@ -205,6 +221,11 @@ int ty_vad_app_start(void)
 
 int ty_vad_app_stop(void)
 {
+    bk_printf("ty_vad_app_stop\n");
+
+    if (!tuya_vad_enable()) {
+        return aud_intf_vad_flag_stop();
+    }
     if (vad_ptr == NULL)
         return -1;
 
@@ -260,6 +281,10 @@ uint8_t ty_get_vad_work_status(void)
 
 uint8_t ty_get_vad_flag(void)
 {
+    if (!tuya_vad_enable())  {
+        vad_flag = (uint8_t)aud_intf_vad_flag_get();
+    }
+
     return vad_flag;
 }
 
@@ -287,5 +312,14 @@ void ty_set_mic_param(int sample_rate, int channel)
     if (vad_ptr != NULL) {
         vad_ptr->sample_rate = sample_rate;
         vad_ptr->channel = (uint16_t)channel;
+    }
+}
+
+void ty_set_vad_scale(float scale)
+{
+    if (vad_ptr != NULL) {
+        vad_ptr->scale = scale;
+        if (vad_ptr->scale == 0)
+            vad_ptr->scale = 1.0;   // default scale
     }
 }

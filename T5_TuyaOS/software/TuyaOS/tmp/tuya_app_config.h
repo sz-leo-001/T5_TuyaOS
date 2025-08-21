@@ -21,9 +21,11 @@ extern "C" {
 // CONFIG_T5AI_BOARD_CELLULAR is not set
 // CONFIG_T5AI_BOARD_EYES is not set
 // CONFIG_T5AI_BOARD_EVB is not set
+// CONFIG_T5AI_BOARD_EVB_PRO is not set
 // CONFIG_T5AI_BOARD_ROBOT is not set
 // CONFIG_ENABLE_TUYA_CAMERA is not set
-// CONFIG_ENABLE_TUYA_UI is not set
+// CONFIG_ENABLE_AUDIO_DUAL_DMIC is not set
+#define ENABLE_TUYA_UI 1
 
 #ifdef __cplusplus
 }

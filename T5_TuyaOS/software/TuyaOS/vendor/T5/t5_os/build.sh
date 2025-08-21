@@ -92,19 +92,6 @@ fi
 echo "------ enable uac ------"
 TUYA_APP_DEMO_PATH=projects/tuya_app
 
-ty_lwip=$(grep -wcE "#define *ENABLE_LWIP" ${sdk_config_file})
-if [ "x$ty_lwip" = "x1" ]; then
-    echo "------ use tuya lwip ------"
-    export TUYA_LWIP_STACK_USED="lwip_tuya"
-    make tuya_lwip -f ${TUYA_APP_DEMO_PATH}/tuya_scripts/env.mk
-else
-    echo "------ use bk lwip ------"
-    export TUYA_LWIP_STACK_USED="lwip_bk"
-    cp ${TUYA_APP_DEMO_PATH}/config/${TARGET_PLATFORM}/config .${TARGET_PLATFORM}_config.save
-    sed -i "s/CONFIG_LWIP=n/CONFIG_LWIP=y/g" ${TUYA_APP_DEMO_PATH}/config/${TARGET_PLATFORM}/config
-    sed -i "s/CONFIG_LWIP_V2_1=n/CONFIG_LWIP_V2_1=y/g" ${TUYA_APP_DEMO_PATH}/config/${TARGET_PLATFORM}/config
-fi
-
 echo "CHECK COMPONENTS"
 is_componenst_file_exist=0
 if [ -f "${TUYA_PROJECT_DIR}/apps/$APP_BIN_NAME/components.mk" ]; then
@@ -238,6 +225,19 @@ if [ -f ${app_menuconfig_file} ]; then
     bash ${modified_config} ${app_menuconfig_file} ${out_file_path} 1
 else
     bash ${modified_config} ${app_config_file} ${out_file_path} 0
+fi
+
+ty_lwip=$(grep -wcE "#define *ENABLE_LWIP" ${sdk_config_file})
+if [ "x$ty_lwip" = "x1" ]; then
+    echo "------ use tuya lwip ------"
+    export TUYA_LWIP_STACK_USED="lwip_tuya"
+    make tuya_lwip -f ${TUYA_APP_DEMO_PATH}/tuya_scripts/env.mk
+else
+    echo "------ use bk lwip ------"
+    export TUYA_LWIP_STACK_USED="lwip_bk"
+    cp ${TUYA_APP_DEMO_PATH}/config/${TARGET_PLATFORM}/config .${TARGET_PLATFORM}_config.save
+    sed -i "s/CONFIG_LWIP=n/CONFIG_LWIP=y/g" ${TUYA_APP_DEMO_PATH}/config/${TARGET_PLATFORM}/config
+    sed -i "s/CONFIG_LWIP_V2_1=n/CONFIG_LWIP_V2_1=y/g" ${TUYA_APP_DEMO_PATH}/config/${TARGET_PLATFORM}/config
 fi
 
 echo "Start Compile"

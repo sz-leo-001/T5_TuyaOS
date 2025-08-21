@@ -1416,6 +1416,21 @@ static void uvc_camera_deinit(void)
 	bk_pm_module_vote_cpu_freq(PM_DEV_ID_USB_1, PM_CPU_FRQ_DEFAULT);
 }
 
+// tuya
+static bool uvc_jpeg_stream_stop = false;
+
+void bk_uvc_camera_stream_start(void)
+{
+	uvc_jpeg_stream_stop = false;
+	bk_printf("bk_uvc_camera_stream_start \n");
+}
+
+void bk_uvc_camera_stream_stop(void)
+{
+	uvc_jpeg_stream_stop = true;
+	bk_printf("bk_uvc_camera_stream_stop \n");
+}
+
 static void uvc_camera_main(beken_thread_arg_t data)
 {
 	int ret = BK_OK;
@@ -1444,7 +1459,11 @@ static void uvc_camera_main(beken_thread_arg_t data)
 					break;
 
 				case UVC_PACKET_DEAL_IND:
-					uvc_camera_process_packet_handler((camera_packet_t *)(msg.data));
+					if (!uvc_jpeg_stream_stop) {
+						uvc_camera_process_packet_handler((camera_packet_t *)(msg.data));
+					} else {
+						bk_video_camera_packet_free((camera_packet_t *)(msg.data));
+					}
 					break;
 				case UVC_PACKET_DUAL_DEAL_IND:
 					uvc_camera_process_packet_dual_handler((camera_packet_t *)(msg.data));

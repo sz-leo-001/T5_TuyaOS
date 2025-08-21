@@ -67,4 +67,10 @@ typedef OPERATE_RET(*AI_MQTT_RECV_CB)(ty_cJSON *root);
  * @return OPRT_OK on success. Others on error, please refer to tuya_error_code.h
  */
 OPERATE_RET tuya_ai_mq_init(AI_MQTT_RECV_CB cb);
+
+/**
+ * @brief deinit mqtt
+ *
+ */
+VOID tuya_ai_mq_deinit(VOID);
 #endif

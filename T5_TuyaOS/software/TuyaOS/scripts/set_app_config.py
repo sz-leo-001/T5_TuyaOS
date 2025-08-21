@@ -59,7 +59,7 @@ def set_iotosconfig(make_yaml, osconfig, platform):
     app_context = ""
     config_path = os.path.join(APP_PATH, 'APPconfig')
     if os.path.exists(config_path):
-        app_context += ('    rsource '+'../APPconfig'+'\n')
+        app_context += '    rsource "../APPconfig"\n'
     if app_context:
         app_context = APP_CONTEXT_PREFIX + app_context + SUFFIX
 
@@ -76,9 +76,9 @@ def set_iotosconfig(make_yaml, osconfig, platform):
             ex_config_path = os.path.join("apps/"+APP_NAME, locater,
                                           name, 'APPconfig')
             if os.path.exists(ex_config_path):
-                comp_context += ('    rsource '+'../'+config_path+'\n')
+                comp_context += f'    rsource "../{config_path}"\n'
             elif os.path.exists(config_path):
-                comp_context += ('    rsource '+'../../../'+config_path+'\n')
+                comp_context += f'    rsource "../../../{config_path}"\n'
     if comp_context:
         comp_context = COMP_CONTEXT_PREFIX + comp_context + SUFFIX
 
@@ -95,9 +95,9 @@ def set_iotosconfig(make_yaml, osconfig, platform):
             ex_config_path = os.path.join("apps/"+APP_NAME, locater,
                                           name, 'APPconfig')
             if os.path.exists(ex_config_path):
-                driver_context += ('    rsource '+'../'+config_path+'\n')
+                driver_context += f'    rsource "../{config_path}"\n'
             elif os.path.exists(config_path):
-                driver_context += ('    rsource '+'../../../'+config_path+'\n')
+                driver_context += f'    rsource "../../../{config_path}"\n'
     if driver_context:
         driver_context = DRIVER_CONTEXT_PREFIX + driver_context + SUFFIX
 
@@ -114,7 +114,7 @@ def set_iotosconfig(make_yaml, osconfig, platform):
     if platform:
         config_path = os.path.join("vendor", platform, 'APPconfig')
         if os.path.exists(config_path):
-            vendor_context += ('    rsource '+'../../../'+config_path+'\n')
+            vendor_context += f'    rsource "../../../{config_path}"\n'
     if vendor_context:
         vendor_context = VENDOR_CONTEXT_PREFIX + vendor_context + SUFFIX
 

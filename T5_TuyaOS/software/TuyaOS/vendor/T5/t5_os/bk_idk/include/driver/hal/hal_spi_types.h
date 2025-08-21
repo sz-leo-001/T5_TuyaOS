@@ -93,6 +93,14 @@ typedef enum {
 	SPI_CLK_UNKNOW = 0xff
 } spi_src_clk_t;
 
+typedef enum {
+	SPI_BAUD_RATE_2M88 = 0,
+	SPI_BAUD_RATE_3M33,
+	SPI_BAUD_RATE_6M66,
+	SPI_BAUD_RATE_UNKNOW = 0xff
+} spi_accurate_baud_rate_t;
+
+
 #if (CONFIG_SPI_DMA)
 
 typedef enum {

@@ -21,7 +21,7 @@ LOCAL_TUYA_SDK_INC += $(LOCAL_PATH)/src/media/
 ifeq ($(T5AI_CELLULAR_BOARD), y)
 LOCAL_TUYA_SDK_INC += $(LOCAL_PATH)/src/libqrencode/
 endif
-LOCAL_TUYA_SDK_INC += $(LOCAL_PATH)/src/
+
 
 ifneq ($(APP_PACK_FLAG), 1)  
 LOCAL_TUYA_SDK_INC += $(LOCAL_PATH)/application_components
@@ -47,6 +47,9 @@ LOCAL_SRC_FILES += $(LOCAL_PATH)/src/display/tuya_ai_display.c
 LOCAL_SRC_FILES += $(shell find $(LOCAL_PATH)/src/display/ui -maxdepth 1 -name "*.c" -o -name "*.cpp" -o -name "*.cc")
 endif
 
+LOCAL_SRC_FILES += $(LOCAL_PATH)/src/display/gui_common.c 
+LOCAL_SRC_FILES += $(shell find $(LOCAL_PATH)/src/display/ui/status  -name "*.c" -o -name "*.cpp" -o -name "*.cc")
+
 ifeq ($(CONFIG_T5AI_BOARD), y)
 LOCAL_SRC_FILES += $(LOCAL_PATH)/src/display/wechat_app.c
 endif
@@ -62,7 +65,10 @@ LOCAL_SRC_FILES += $(shell find $(LOCAL_PATH)/src/display/ui/emoji  -name "*.c" 
 endif
 
 ifeq ($(CONFIG_T5AI_BOARD_ROBOT), y)
+LOCAL_TUYA_SDK_INC += $(LOCAL_PATH)/src/servo_ctrl/
+LOCAL_TUYA_SDK_INC += $(LOCAL_PATH)/src/
 LOCAL_SRC_FILES += $(LOCAL_PATH)/src/display/robot_app.c
+LOCAL_SRC_FILES += $(shell find $(LOCAL_PATH)/src/servo_ctrl/ -name "*.c" -o -name "*.cpp" -o -name "*.cc")
 LOCAL_SRC_FILES += $(shell find $(LOCAL_PATH)/src/display/ui/robot  -name "*.c" -o -name "*.cpp" -o -name "*.cc")
 endif
 
@@ -71,7 +77,7 @@ LOCAL_SRC_FILES += $(shell find $(LOCAL_PATH)/src/libqrencode/ -name "*.c" -o -n
 endif
 
 # ifeq ($(CONFIG_ENABLE_AUDIO_ANALYSIS), y)
-LOCAL_TUYA_SDK_INC += $(LOCAL_PATH)/src/audio_analysis/include
+LOCAL_TUYA_SDK_INC += $(LOCAL_PATH)/src/audio_analysis/
 LOCAL_SRC_FILES += $(shell find $(LOCAL_PATH)/src/audio_analysis  -name "*.c" -o -name "*.cpp" -o -name "*.cc")
 # endif
 

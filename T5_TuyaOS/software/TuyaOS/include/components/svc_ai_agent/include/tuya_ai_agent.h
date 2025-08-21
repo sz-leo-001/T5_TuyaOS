@@ -43,6 +43,7 @@ typedef struct {
     CHAR_T scode[AI_SOLUTION_CODE_LEN];
     AI_INPUT_SEND_T biz_get[AI_BIZ_MAX_NUM];
     AI_OUTPUT_CBS_T output;
+    BOOL_T codec_enable; // whether to enable codec to encode audio before upload
 } AI_AGENT_CFG_T;
 
 /**
@@ -53,6 +54,12 @@ typedef struct {
  * @return OPRT_OK on success. Others on error, please refer to tuya_error_code.h
  */
 OPERATE_RET tuya_ai_agent_init(AI_AGENT_CFG_T *cfg);
+
+/**
+ * @brief ai agent deinit
+ *
+ */
+VOID tuya_ai_agent_deinit(VOID);
 
 /**
  * @brief ai agent event

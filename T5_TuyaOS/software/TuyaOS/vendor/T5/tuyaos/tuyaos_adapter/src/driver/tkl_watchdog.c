@@ -33,12 +33,14 @@ UINT_T tkl_watchdog_init(TUYA_WDOG_BASE_CFG_T *cfg)
     if (cfg->interval_ms > 30000) {
         cfg->interval_ms = 30000;
     }
+#if 0
     bk_printf("tkl_watchdog_init interval_ms(%d)!\r\n", cfg->interval_ms);
 
     bk_wdt_rst_enable();
 
     bk_wdt_start((uint32_t)cfg->interval_ms);
     bk_wdt_feed();
+#endif
     return cfg->interval_ms;
 }
 
@@ -51,5 +53,9 @@ OPERATE_RET tkl_watchdog_deinit(VOID_T)
 OPERATE_RET tkl_watchdog_refresh(VOID_T)
 {
     bk_wdt_feed();
+#if (CONFIG_SYS_CPU0)
+    extern void bk_task_wdt_feed(void);
+    bk_task_wdt_feed();
+#endif
     return OPRT_OK;
 }

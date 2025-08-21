@@ -82,4 +82,20 @@ OPERATE_RET tkl_vad_write_T5(UINT8_T *data, UINT_T len)
     ty_vad_frame_put(data, len);
     return OPRT_OK;
 }
+
+void tuya_gui_pause(void)
+{
+    //! TODO:
+}
+
+void tuya_gui_resume(void)
+{
+    //! TODO:
+
+}
+
+VOID_T tuya_gui_main(VOID_T)
+{
+
+}
 #endif

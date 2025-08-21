@@ -380,6 +380,7 @@ const uint16_t EQTAB[257] =
 
 
 #define AEC_GTCRN_ENABLE   0
+int32_t  buff_ecout[770];
 static bk_err_t aud_tras_drv_aec_cfg(void)
 {
 	uint32_t aec_context_size = 0;
@@ -470,7 +471,10 @@ static bk_err_t aud_tras_drv_aec_cfg(void)
 	    aec_vad_production_rsp_send(1);
 	}
 #endif
-	LOGE("aec config:0x%x,0x%x,0x%x,0x%x,0x%x,0x%x,0x%x,0x%x,%d,%d,%d,%d,%d,%d\n",
+	temp_aec_info->aec->ec_filter |= (1 << 5);
+	aec_ctrl(temp_aec_info->aec, AEC_CTRL_CMD_SET_EOBUFF, buff_ecout);
+
+	LOGE("aec config:0x%x,0x%x,0x%x,0x%x,0x%x,0x%x,0x%x,0x%x,%d,%d,%d,%d,%d,%d, ec_filter: %x\n\n",
 		temp_aec_info->aec_config->init_flags,
 		temp_aec_info->aec_config->mic_delay,
 		temp_aec_info->aec_config->ec_depth,
@@ -485,8 +489,10 @@ static bk_err_t aud_tras_drv_aec_cfg(void)
 		temp_aec_info->aec_config->SPthr[3],
 		temp_aec_info->aec_config->SPthr[4],
 		temp_aec_info->aec_config->SPthr[5],
-		temp_aec_info->aec_config->SPthr[6]
+		temp_aec_info->aec_config->SPthr[6],
+		temp_aec_info->aec->ec_filter
 		 );
+		 
 	return BK_OK;
 }
 
@@ -541,19 +547,44 @@ static int main_dmic_power_filter(int new_power)
 }
 
 uint32_t dual_mic_power = 0;
+static int aec_vad_flag=0;
+static int aec_vad_mem=0;
+static int aec_vad_enable=0;
+static int asr_vad_flag=0;
+
+// TUYA
+void aud_aev_vad_deint(void)
+{
+#if CONFIG_SYS_CPU1
+    aec_info_t *aec_info_pr = aud_tras_drv_info.voc_info.aec_info;
+
+	aec_info_pr->aec->spcnt=0;
+	aec_info_pr->aec->test=0;
+	aec_vad_mem = 0;
+	aec_vad_flag = 0;
+	aec_vad_enable = 0;
+	asr_vad_flag  = 0;
+	// aud_tras_drv_vad_flag_send(0);
+	bk_printf("\r\n################ [vad deint] ################ \r\n");
+#endif
+}
+
+
 static void aud_aec_vad_process(void)
 {
 #if CONFIG_SYS_CPU1
     aec_info_t *aec_info_pr = aud_tras_drv_info.voc_info.aec_info;
 	// if (aec_info_pr->aec->Sold[1]/100 > 2000)
 	// {
-	//     bk_printf("Sold: %d, spcnt: %d, test: %d\n", aec_info_pr->aec->Sold[1]/100, aec_info_pr->aec->spcnt, aec_info_pr->aec->test);
+	// bk_printf("Sold: %d, spcnt: %d, test: %d\n", aec_info_pr->aec->Sold[1]/100, aec_info_pr->aec->spcnt, aec_info_pr->aec->test);
 	// }
+	if (!aec_vad_enable) {
+		return;
+	}
+
     {
 		static int main_signal_dirtction = 0xffffffff;
 
-        static int aec_vad_flag=0;
-        static int aec_vad_mem=0;
         static int badframe = 0;
         int dc = aec_info_pr->aec->dc >> 14;
         if (dc<0)
@@ -636,10 +667,21 @@ static void aud_aec_vad_process(void)
 
 		if (main_mic_power > 500000)//(main_signal_dirtction != 0xffffffff)
 		{
-			bk_printf("main_mic_power: %d %d, aec_vad_flag: %d, main_signal_dirtction: %d, phs_old: %d\n", main_mic_power, aec_info_pr->aec->mic_max, aec_vad_flag, main_signal_dirtction, phs_old);
+			// bk_printf("main_mic_power: %d %d, aec_vad_flag: %d, main_signal_dirtction: %d, phs_old: %d\n", main_mic_power, aec_info_pr->aec->mic_max, aec_vad_flag, main_signal_dirtction, phs_old);
 		}
 #endif
-		aud_tras_drv_vad_flag_send(aec_vad_flag);
+		if (aec_vad_flag==1) {
+			bk_printf("################ [vad start] ################ \r\n");
+			asr_vad_flag = 1;
+			aud_tras_drv_vad_flag_send(aec_vad_flag);
+		} else if (aec_vad_flag==2) {
+			asr_vad_flag = 0;
+			bk_printf("################ [vad stop] ################ \r\n");
+			aud_tras_drv_vad_flag_send(aec_vad_flag);
+		} else if (aec_vad_flag==3) {
+			bk_printf("############## [silence] ################ \r\n");
+			// aud_tras_drv_vad_flag_send(aec_vad_flag);
+		}
     }
 #endif
 }
@@ -1210,17 +1252,27 @@ static bk_err_t aud_tras_aec(void)
 
     int handle_len = aec_info_pr->samp_rate_points*2;
 
+	// TUYA
+	#if CONFIG_DMIC_DUAL_NC_ALGRITHMS_OPEN
+	audio_dump_write(0, (uint8_t *)aec_info_pr->mic_addr, handle_len * 2);
+	#else
 	audio_dump_write(0, (uint8_t *)aec_info_pr->mic_addr, handle_len);
+	#endif
+
 	audio_dump_write(1, (uint8_t *)aec_info_pr->ref_addr, handle_len);
 
 	/* aec process data */
 	//os_printf("ref_addr:%p, mic_addr:%p, out_addr:%p \r\n", aec_context_pr->ref_addr, aec_context_pr->mic_addr, aec_context_pr->out_addr);
 	// GPIO_UP(50);
 	aec_proc(aec_info_pr->aec, aec_info_pr->ref_addr, aec_info_pr->mic_addr, aec_info_pr->out_addr);
+	audio_dump_write(2, (uint8_t *)aec_info_pr->out_addr, handle_len);
     extern uint8_t tuya_vad_enable(void);
     if (!tuya_vad_enable()) {
         aud_aec_vad_process();
     }
+	int tuya_wakeupword_feed_with_vad(uint8_t *data, uint16_t datalen, uint8_t vadflag);
+	tuya_wakeupword_feed_with_vad(aec_info_pr->aec->EO, handle_len, asr_vad_flag);
+
 #ifdef TY_AEC_DEBUG
     uint32_t end = xTaskGetTickCount();
     static int cnt = 0;
@@ -1242,7 +1294,6 @@ static bk_err_t aud_tras_aec(void)
     }
 #endif
 
-	audio_dump_write(2, (uint8_t *)aec_info_pr->out_addr, handle_len);
 
 #if MIC_DEBUG
     if(g_mic_data_save_flag)
@@ -4055,6 +4106,16 @@ static bk_err_t aud_tras_drv_set_aec_para(aud_intf_voc_aec_ctl_t *aec_ctl)
 			aec_ctrl(aud_tras_drv_info.voc_info.aec_info->aec, AEC_CTRL_CMD_SET_FLAGS, aud_tras_drv_info.voc_info.aec_info->aec_config->init_flags);
 			break;
 
+        case AUD_INTF_VOC_VAD_SPTHR: {
+            // spthr_idx[8] || rev[8] || value[16]
+            uint8_t spthr_idx = (aec_ctl->value >> 24) & 0xFF;
+            if (spthr_idx >= 14)
+                spthr_idx = 13;
+            aud_tras_drv_info.voc_info.aec_info->aec_config->SPthr[spthr_idx] = (int16)(aec_ctl->value & 0xFFFF);
+            aud_tras_drv_info.voc_info.aec_info->aec->SPthr[spthr_idx] = aud_tras_drv_info.voc_info.aec_info->aec_config->SPthr[spthr_idx];
+            bk_printf("SPthr[%d] = %d \n", spthr_idx, aud_tras_drv_info.voc_info.aec_info->aec->SPthr[spthr_idx]);
+        }
+
 		default:
 			break;
 	}
@@ -4064,17 +4125,20 @@ static bk_err_t aud_tras_drv_set_aec_para(aud_intf_voc_aec_ctl_t *aec_ctl)
 
 static bk_err_t aud_tras_drv_get_aec_para(void)
 {
-	LOGI("aud_intf aec params: \n");
-	LOGI("init_flags: %d \n", aud_tras_drv_info.voc_info.aec_info->aec_config->init_flags);
-	LOGI("ec_depth: %d \n", aud_tras_drv_info.voc_info.aec_info->aec_config->ec_depth);
-	LOGI("ref_scale: %d \n", aud_tras_drv_info.voc_info.aec_info->aec_config->ref_scale);
-	LOGI("voice_vol: %d \n", aud_tras_drv_info.voc_info.aec_info->aec_config->voice_vol);
-	LOGI("TxRxThr: %d \n", aud_tras_drv_info.voc_info.aec_info->aec_config->TxRxThr);
-	LOGI("TxRxFlr: %d \n", aud_tras_drv_info.voc_info.aec_info->aec_config->TxRxFlr);
-	LOGI("ns_level: %d \n", aud_tras_drv_info.voc_info.aec_info->aec_config->ns_level);
-	LOGI("ns_para: %d \n", aud_tras_drv_info.voc_info.aec_info->aec_config->ns_para);
-	LOGI("drc: %d \n", aud_tras_drv_info.voc_info.aec_info->aec_config->drc);
-	LOGI("end \n");
+	LOGE("aud_intf aec params: \n");
+	LOGE("init_flags: %d \n", aud_tras_drv_info.voc_info.aec_info->aec_config->init_flags);
+	LOGE("ec_depth: %d \n", aud_tras_drv_info.voc_info.aec_info->aec_config->ec_depth);
+	LOGE("ref_scale: %d \n", aud_tras_drv_info.voc_info.aec_info->aec_config->ref_scale);
+	LOGE("voice_vol: %d \n", aud_tras_drv_info.voc_info.aec_info->aec_config->voice_vol);
+	LOGE("TxRxThr: %d \n", aud_tras_drv_info.voc_info.aec_info->aec_config->TxRxThr);
+	LOGE("TxRxFlr: %d \n", aud_tras_drv_info.voc_info.aec_info->aec_config->TxRxFlr);
+	LOGE("ns_level: %d \n", aud_tras_drv_info.voc_info.aec_info->aec_config->ns_level);
+	LOGE("ns_para: %d \n", aud_tras_drv_info.voc_info.aec_info->aec_config->ns_para);
+	LOGE("drc: %d \n", aud_tras_drv_info.voc_info.aec_info->aec_config->drc);
+    for (int i = 0; i < 14; i++) {
+        LOGE("SPthr[%d]: %d \n", i, aud_tras_drv_info.voc_info.aec_info->aec->SPthr[i]);
+    }
+	LOGE("end \n");
 
 	return BK_ERR_AUD_INTF_OK;
 }
@@ -4942,6 +5006,18 @@ bk_err_t audio_event_handle(media_mailbox_msg_t * msg)
 		case EVENT_AUD_SPK_DATA_NOTIFY:
 			//TODO set sem
 			//	;
+			break;
+
+		case EVENT_AUD_VOC_VAD_START:  // TUYA
+			LOGD("################ [vad enter] ################ \r\n");
+			aec_vad_enable = 1;
+			msg_send_rsp_to_media_major_mailbox(msg, BK_OK, APP_MODULE);
+			break;
+
+		case EVENT_AUD_VOC_VAD_STOP:   // TUYA
+			LOGD("aud_aev_vad_deint\n");
+			aud_aev_vad_deint();
+			msg_send_rsp_to_media_major_mailbox(msg, BK_OK, APP_MODULE);
 			break;
 
 		default:

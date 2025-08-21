@@ -33,6 +33,11 @@ bool bk_modem_dce_get_ccid(void)
     return (BK_OK == bk_modem_at_ccid());
 }
 
+bool bk_modem_dce_get_cbc(void)
+{
+    return (BK_OK == bk_modem_at_cbc());
+}
+
 bool bk_modem_dce_check_register(void)
 {
     return (BK_OK == bk_modem_at_get_operator_name());

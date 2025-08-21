@@ -16,11 +16,13 @@
 #include "tkl_memory.h"
 #include "tal_uart.h"
 #include "tkl_ipc.h"
+#include "aud_intf_types.h"
 
 #define AUDIO_DUMP_MIC          0
 #define AUDIO_DUMP_REF          1
 #define AUDIO_DUMP_AEC          2
-#define AUDIO_DUMP_MAX          3
+#define AUDIO_DUMP_ASR          3
+#define AUDIO_DUMP_MAX          4
 
 #define AUDIO_DUMP_BUF          1024*1024
 
@@ -29,8 +31,26 @@ typedef struct {
     uint32_t  datalen;
 } audio_dump_t;
 
+typedef struct {
+    const char *name;
+    aud_intf_voc_aec_para_t para;
+} aa_alg_para_map_t;
+
 static audio_dump_t audio_dump[AUDIO_DUMP_MAX];
 static int audio_dump_flag = false;
+static aa_alg_para_map_t audio_alg_para_map[] = {
+    {"aec_init_flags", TKL_AUDIO_ALG_AEC_INIT_FLAG},     // recommended value range: 0/1, 0: disable, 1: enable
+    {"aec_ec_depth", TKL_AUDIO_ALG_AEC_EC_DEPTH},        // recommended value range: 1~50, the greater the echo, the greater the value setting
+    {"aec_mic_delay", TKL_AUDIO_ALG_AEC_MIC_DELAY},      // set delay points of ref data according to dump data
+    {"aec_ref_scale", TKL_AUDIO_ALG_AEC_REF_SCALE},      // value range:0,1,2, the greater the signal amplitude, the greater the setting
+    {"aec_voice_vol", TKL_AUDIO_ALG_AEC_VOICE_VOL},      // the voice volume level
+    {"aec_TxRxThr", TKL_AUDIO_ALG_AEC_TXRX_THR},         // the max amplitude of rx audio data
+    {"aec_TxRxFlr", TKL_AUDIO_ALG_AEC_TXRX_FLR},         // the min amplitude of rx audio data
+    {"aec_ns_level", TKL_AUDIO_ALG_AEC_NS_LEVEL},        // recommended value range: 1~8, the lower the noise, the lower the level
+    {"aec_ns_para", TKL_AUDIO_ALG_AEC_NS_PARA},          // value range:0,1,2, the lower the noise, the lower the level, the default value is recommended
+    {"aec_drc", TKL_AUDIO_ALG_AEC_DRC},                  // recommended value range:0x10~0x1f, the greater the value, the greater the volume
+    {"vad_SPthr", TKL_AUDIO_ALG_VAD_SPTHR},              // vad SPthr parameter array list[14]
+};
 
 void audio_dump_init(void);
 
@@ -87,11 +107,11 @@ void audio_dump_with_uart(int type)
     audio_dump[type].datalen = 0;
 }
 
-//! TODO:
 void audio_dump_with_net(int type)
 {
+    bk_printf("audio_dump type[%d] len %d\r\n", type, audio_dump[type].datalen);
 
-
+    _audio_test_event(AUDIO_TEST_EVENT_NET_DUMP_AUDIO, type, (uint32_t)&audio_dump[type]);
 }
 
 // send audio test event to cpu0
@@ -123,16 +143,83 @@ void audio_set_volume(int volume)
     _audio_test_event(AUDIO_TEST_EVENT_SET_VOLUME, volume, 0);
 }
 
+void audio_set_micgain(int micgain)
+{
+    if (micgain < 0) {
+        micgain = 0;
+    } else if (micgain > 100) {
+        micgain = 100;
+    }
+    _audio_test_event(AUDIO_TEST_EVENT_SET_MICGAIN, micgain, 0);
+}
+
+void audio_ctrl_alg(int argc, char *argv[])
+{
+    if (0 == strcmp(argv[2], "set")) {
+        // ! ao alg set <para> <value>
+        if (argc != 5) {
+            bk_printf("audio alg set cmd error\r\n");
+            return;
+        }
+        int i;
+        for (i = 0; i < sizeof(audio_alg_para_map) / sizeof(aa_alg_para_map_t); i++) {
+            if (0 == strcmp(argv[3], audio_alg_para_map[i].name)) {
+                break;
+            }
+        }
+        if (i >= sizeof(audio_alg_para_map) / sizeof(aa_alg_para_map_t)) {
+            bk_printf("audio alg set para %s not found\r\n", argv[3]);
+            return;
+        }
+        uint32_t type = audio_alg_para_map[i].para;
+        uint32_t value = atoi(argv[4]);
+        _audio_test_event(AUDIO_TEST_EVENT_SET_ALG_PARA, type, value);
+    } else if (0 == strcmp(argv[2], "get")) {
+        // ! ao alg get <para>
+        if (argc != 4 && argc != 5) {
+            return;
+        }
+        int i;
+        for (i = 0; i < sizeof(audio_alg_para_map) / sizeof(aa_alg_para_map_t); i++) {
+            if (0 == strcmp(argv[3], audio_alg_para_map[i].name)) {
+                break;
+            }
+        }
+        if (i >= sizeof(audio_alg_para_map) / sizeof(aa_alg_para_map_t)) {
+            bk_printf("audio alg get para %s not found\r\n", argv[3]);
+            return;
+        }
+        uint32_t type = audio_alg_para_map[i].para;
+        uint32_t value = 0;
+        if (argc == 5) {
+            value = atoi(argv[4]);
+        }
+        _audio_test_event(AUDIO_TEST_EVENT_GET_ALG_PARA, type, value);
+    } else if (0 == strcmp(argv[2], "dump")) {
+        // ! ao alg dump
+        _audio_test_event(AUDIO_TEST_EVENT_DUMP_ALG_PARA, 0, 0);
+    } else {
+        bk_printf("audio alg cmd error\r\n");
+    }
+}
+
 //！ ao start
 //！ ao stop
 //！ ao reset
 //！ ao dump 0
 //！ ao dump 1
 //！ ao dump 2
+//！ ao netdump 0
+//！ ao netdump 1
+//！ ao netdump 2
 //！ ao bg 0
 //！ ao bg 1 (ao bg 1 1000)
 //！ ao bg 2
 //！ ao volume 50
+// ! ao micgain 70(default)
+// ! ao alg set <para> [<para2>] <value>
+// ! ao alg get <para> [<para2>]
+// ! ao alg dump
 void audio_dump_exec(int argc, char *argv[])
 {
     if (0 == strcmp(argv[1], "start")) {
@@ -143,6 +230,9 @@ void audio_dump_exec(int argc, char *argv[])
         bk_printf("audio_dump stop\r\n");
     } else if (0 == strcmp(argv[1], "dump")) {
         audio_dump_with_uart(atoi(argv[2]));
+        bk_printf("audio_dump, %d\r\n", atoi(argv[2]));
+    } else if (0 == strcmp(argv[1], "netdump")) {
+        audio_dump_with_net(atoi(argv[2]));
         bk_printf("audio_dump, %d\r\n", atoi(argv[2]));
     } else if (0 == strcmp(argv[1], "reset")) {
         audio_dump_reset();
@@ -157,6 +247,11 @@ void audio_dump_exec(int argc, char *argv[])
     } else if (0 == strcmp(argv[1], "volume")) {
         audio_set_volume(atoi(argv[2]));
         bk_printf("audio_dump set volume %d\r\n", atoi(argv[2]));
+    } else if (0 == strcmp(argv[1], "micgain")) {
+        audio_set_micgain(atoi(argv[2]));
+        bk_printf("audio_dump set micgain %d\r\n", atoi(argv[2]));
+    } else if (0 == strcmp(argv[1], "alg")) {
+        audio_ctrl_alg(argc, argv);
     } else {
         bk_printf("audio_dump cmd error\r\n");
     }
@@ -193,7 +288,7 @@ void audio_dump_task(void *params)
     int     rt;
 
     TAL_UART_CFG_T cfg = {0};
-    cfg.base_cfg.baudrate = 2000000;
+    cfg.base_cfg.baudrate = 460800;
     cfg.base_cfg.databits = TUYA_UART_DATA_LEN_8BIT;
     cfg.base_cfg.stopbits = TUYA_UART_STOP_LEN_1BIT;
     cfg.base_cfg.parity = TUYA_UART_PARITY_TYPE_NONE;

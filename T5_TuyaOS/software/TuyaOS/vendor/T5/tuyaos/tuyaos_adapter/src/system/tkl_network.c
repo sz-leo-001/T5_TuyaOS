@@ -16,34 +16,34 @@ typedef struct NETWORK_ERRNO_TRANS {
 #define UNW_TO_SYS_FD_SET(fds)  ((fd_set*)fds)
 
 const NETWORK_ERRNO_TRANS_S TKL_ERRNOrans[] = {
-    {EINTR, EINTR},
-    {EBADF, EBADF},
-    {EAGAIN, EAGAIN},
-    {EFAULT, EFAULT},
-    {EBUSY, EBUSY},
-    {EINVAL, EINVAL},
-    {ENFILE, ENFILE},
-    {EMFILE, EMFILE},
-    {ENOSPC, ENOSPC},
-    {EPIPE, EPIPE},
-    {EWOULDBLOCK, EWOULDBLOCK},
-    {ENOTSOCK, ENOTSOCK},
-    {ENOPROTOOPT, ENOPROTOOPT},
-    {EADDRINUSE, EADDRINUSE},
-    {EADDRNOTAVAIL, EADDRNOTAVAIL},
-    {ENETDOWN, ENETDOWN},
-    {ENETUNREACH, ENETUNREACH},
-    {ENETRESET, ENETRESET},
-    {ECONNRESET, ECONNRESET},
-    {ENOBUFS, ENOBUFS},
-    {EISCONN, EISCONN},
-    {ENOTCONN, ENOTCONN},
-    {ETIMEDOUT, ETIMEDOUT},
-    {ECONNREFUSED, ECONNREFUSED},
-    {EHOSTDOWN, EHOSTDOWN},
-    {EHOSTUNREACH, EHOSTUNREACH},
-    {ENOMEM, ENOMEM},
-    {EMSGSIZE, EMSGSIZE}
+    {EINTR,UNW_EINTR},
+    {EBADF,UNW_EBADF},
+    {EAGAIN,UNW_EAGAIN},
+    {EFAULT,UNW_EFAULT},
+    {EBUSY,UNW_EBUSY},
+    {EINVAL,UNW_EINVAL},
+    {ENFILE,UNW_ENFILE},
+    {EMFILE,UNW_EMFILE},
+    {ENOSPC,UNW_ENOSPC},
+    {EPIPE,UNW_EPIPE},
+    {EWOULDBLOCK,UNW_EWOULDBLOCK},
+    {ENOTSOCK,UNW_ENOTSOCK},
+    {ENOPROTOOPT,UNW_ENOPROTOOPT},
+    {EADDRINUSE,UNW_EADDRINUSE},
+    {EADDRNOTAVAIL,UNW_EADDRNOTAVAIL},
+    {ENETDOWN,UNW_ENETDOWN},
+    {ENETUNREACH,UNW_ENETUNREACH},
+    {ENETRESET,UNW_ENETRESET},
+    {ECONNRESET,UNW_ECONNRESET},
+    {ENOBUFS,UNW_ENOBUFS},
+    {EISCONN,UNW_EISCONN},
+    {ENOTCONN,UNW_ENOTCONN},
+    {ETIMEDOUT,UNW_ETIMEDOUT},
+    {ECONNREFUSED,UNW_ECONNREFUSED},
+    {EHOSTDOWN,UNW_EHOSTDOWN},
+    {EHOSTUNREACH,UNW_EHOSTUNREACH},
+    {ENOMEM ,UNW_ENOMEM},
+    {EMSGSIZE,UNW_EMSGSIZE}
 };
 
 extern void bk_printf(const char *fmt, ...);
@@ -449,9 +449,9 @@ TUYA_ERRNO tkl_net_recv(const int fd, void *buf, const unsigned int nbytes)
     ret = recv(fd,buf,nbytes,0);
     if (ret <= 0) {
         TUYA_ERRNO err = tkl_net_get_errno();
-        if (EWOULDBLOCK == err || \
+        if ((ret < 0) && (EWOULDBLOCK == err || \
                 EINTR == err || \
-                EAGAIN == err) {
+                EAGAIN == err)) {
             tkl_system_sleep(10);
             ret = recv(fd,buf,nbytes,0);
         }
@@ -486,9 +486,9 @@ INT_T tkl_net_recv_nd_size(const int fd, \
         ret = recv(fd, ((uint8_t *)buf + rd_size), nd_size - rd_size, 0);
         if (ret <= 0) {
             TUYA_ERRNO err = tkl_net_get_errno();
-            if (EWOULDBLOCK == err || \
+            if ((ret < 0) && (EWOULDBLOCK == err || \
                     EINTR == err || \
-                    EAGAIN == err) {
+                    EAGAIN == err)) {
                 tkl_system_sleep(10);
                 continue;
             }
@@ -531,9 +531,9 @@ TUYA_ERRNO tkl_net_recvfrom(const int fd, \
     int ret = recvfrom(fd, buf, nbytes, 0, (struct sockaddr *)&sock_addr, &addr_len);
     if (ret <= 0) {
         TUYA_ERRNO err = tkl_net_get_errno();
-        if (EWOULDBLOCK == err || \
+        if ((ret < 0) && (EWOULDBLOCK == err || \
                 EINTR == err || \
-                EAGAIN == err) {
+                EAGAIN == err)) {
             tkl_system_sleep(10);
             ret = recvfrom(fd, buf, nbytes, 0, (struct sockaddr *)&sock_addr, &addr_len);
         }
@@ -756,15 +756,7 @@ OPERATE_RET tkl_net_gethostbyname(CONST CHAR_T *domain, TUYA_IP_ADDR_T *addr)
     }
 
     struct hostent *h = NULL;
-    for (int i = 0; i < 5; i++) {
-        h = gethostbyname(domain);
-        if (h != NULL) {
-            break;
-        }
-        tkl_system_sleep(20 * (i+1));
-    }
-
-    if (h == NULL) {
+    if ((h = gethostbyname(domain)) == NULL) {
         return OPRT_COM_ERROR;
     }
 
@@ -789,9 +781,15 @@ CHAR_T* tkl_net_addr2str(CONST TUYA_IP_ADDR_T ipaddr)
     unsigned int addr = lwip_htonl(ipaddr);
     return ip_ntoa((ip_addr_t *) &addr);
 #else
-    return inet_ntoa(ipaddr);
-#endif
+    if (ipaddr == 0) {
+        return 0xFFFFFFFF;
+    }
 
+    struct in_addr ip_addr;
+    ip_addr.s_addr = htonl(ipaddr);
+    char *addr1 = inet_ntoa(ip_addr);
+    return addr1;
+#endif
 }
 
 OPERATE_RET tkl_net_setsockopt(CONST INT_T fd, CONST TUYA_OPT_LEVEL level, CONST TUYA_OPT_NAME optname, CONST VOID_T *optval, CONST INT_T optlen)

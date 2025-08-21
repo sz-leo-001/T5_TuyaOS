@@ -138,11 +138,106 @@ enum
 	IPC_ERASE_ACK,
 };
 
+enum
+{
+	IPC_FLASH_OP_COMPLETE = 0,
+	IPC_FLASH_OP_REQ,
+	IPC_FLASH_OP_ACK,
+};
+
+enum
+{
+	IPC_FLASH_OP_START = 0,
+	IPC_FLASH_OP_END,
+};
+
 #if CONFIG_SYS_CPU0
 #include <driver/aon_rtc.h>
 
 static volatile uint32_t flash_erase_ipc_state = IPC_ERASE_COMPLETE;
 #define FLASH_WAIT_ACK_TIMEOUT 5000
+
+
+
+
+
+
+#if 1  // new design of flash operation notification.
+
+static bk_err_t send_flash_op_state(uint8_t state)
+{
+	uint64_t us_start = 0;
+	uint64_t us_end = 0;
+
+	flash_erase_ipc_state = IPC_FLASH_OP_REQ;
+
+	mb_chnl_cmd_t  cmd_buf;
+
+	cmd_buf.hdr.data = 0; /* clear hdr. */
+	cmd_buf.hdr.cmd  = state;
+	cmd_buf.param1 = flash_erase_ipc_state;
+
+	bk_err_t   ret_val = mb_chnl_write(MB_CHNL_FLASH, &cmd_buf);
+
+	if(ret_val != BK_OK)
+		return ret_val;
+
+
+#if CONFIG_AON_RTC
+	us_start = bk_aon_rtc_get_us();
+#endif
+	for(int i = 0; i < 2000; i++)
+	{
+		if(flash_erase_ipc_state == IPC_FLASH_OP_ACK)
+		{
+			break;
+		}
+
+#if CONFIG_AON_RTC
+		us_end = bk_aon_rtc_get_us();
+#endif
+		// wait ack time should not be more than 5 ms
+		if((us_end - us_start) > FLASH_WAIT_ACK_TIMEOUT)
+		{
+			return BK_FAIL;
+		}
+	}
+
+	return BK_OK;
+}
+
+
+extern int mb_ipc_cpu_is_power_on(u32 cpu_id);
+
+bk_err_t send_flash_op_prepare(void)			// CPU0 notify CPU1 before flash operation
+{
+	bk_err_t   ret_val = BK_OK;
+
+	#if (CONFIG_CPU_CNT > 1)
+	if( !mb_ipc_cpu_is_power_on(1) )  // cpu1 power off!
+		return BK_OK;
+
+	ret_val = send_flash_op_state(IPC_FLASH_OP_START);
+	#endif
+
+	return ret_val;
+}
+
+bk_err_t send_flash_op_finish(void)			// CPU0 notify CPU1 after flash operation
+{
+	bk_err_t   ret_val = BK_OK;
+
+	#if (CONFIG_CPU_CNT > 1)
+	if( !mb_ipc_cpu_is_power_on(1) )  // cpu1 power off!
+		return BK_OK;
+
+	ret_val = send_flash_op_state(IPC_FLASH_OP_END);
+	#endif
+
+	return ret_val;
+}
+
+#else
 
 static bk_err_t send_pause_cmd(uint8_t log_chnl)
 {
@@ -163,7 +258,7 @@ static bk_err_t send_flash_op_prepare(void)			//CPU0 notify CPU1 before flash op
 	send_pause_cmd(MB_CHNL_FLASH);
 
 	us_start = bk_aon_rtc_get_us();
-	
+
 	for(int i = 0; i < 2000; i++)
 	{
 #if CONFIG_CACHE_ENABLE
@@ -173,7 +268,7 @@ static bk_err_t send_flash_op_prepare(void)			//CPU0 notify CPU1 before flash op
 		{
 			break;
 		}
-		
+
 		us_end = bk_aon_rtc_get_us();
 		//wait ack time should not be more than 5 ms
 		if((us_end - us_start) > FLASH_WAIT_ACK_TIMEOUT)
@@ -191,6 +286,7 @@ static bk_err_t send_flash_op_finish(void)			//CPU0 notify CPU1 after flash oper
 
 	return BK_OK;
 }
+#endif
 #endif
 
 #if CONFIG_SYS_CPU1
@@ -1165,11 +1261,11 @@ bk_err_t bk_spec_flash_write_bytes(bk_partition_t partition, const uint8_t *user
 	bk_logic_partition_t *bk_ptr = NULL;
 	u8 *save_flashdata_buff  = NULL;
 	flash_protect_type_t protect_type;
-     
+
 	bk_ptr = bk_flash_partition_get_info(partition);
 	if((size + offset) > FLASH_OPERATE_SIZE_AND_OFFSET)
 		return BK_FAIL;
-	
+
 	save_flashdata_buff= os_malloc(bk_ptr->partition_length);
 	if(save_flashdata_buff == NULL)
 	{
@@ -1178,18 +1274,18 @@ bk_err_t bk_spec_flash_write_bytes(bk_partition_t partition, const uint8_t *user
 	}
 
 	bk_flash_read_bytes((bk_ptr->partition_start_addr),(uint8_t *)save_flashdata_buff, bk_ptr->partition_length);
-    
+
 	protect_type = bk_flash_get_protect_type();
 	bk_flash_set_protect_type(FLASH_PROTECT_NONE);
-    
+
 	bk_flash_erase_sector(bk_ptr->partition_start_addr);
 	os_memcpy((save_flashdata_buff + offset), user_buf, size);
-	bk_flash_write_bytes(bk_ptr->partition_start_addr ,(uint8_t *)save_flashdata_buff, bk_ptr->partition_length);	
+	bk_flash_write_bytes(bk_ptr->partition_start_addr ,(uint8_t *)save_flashdata_buff, bk_ptr->partition_length);
     	bk_flash_set_protect_type(protect_type);
-        
+
 	os_free(save_flashdata_buff);
 	save_flashdata_buff = NULL;
-    
+
 	return BK_OK;
 
 }

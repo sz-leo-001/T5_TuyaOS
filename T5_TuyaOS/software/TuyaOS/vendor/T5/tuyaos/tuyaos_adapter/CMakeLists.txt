@@ -43,6 +43,7 @@ list(APPEND incs
     $ENV{ARMINO_PATH}/../../tuyaos/tuyaos_adapter/include/asr/bat_asr
     $ENV{ARMINO_PATH}/../../tuyaos/tuyaos_adapter/include/asr/wanson_asr
     $ENV{ARMINO_PATH}/../../tuyaos/tuyaos_adapter/include/asr/libtutuClear
+    $ENV{ARMINO_PATH}/../../tuyaos/tuyaos_adapter/include/asr/sndx_asr
     $ENV{ARMINO_PATH}/../../tuyaos/tuyaos_adapter/include/cellular
 )
 
@@ -274,3 +275,6 @@ target_link_libraries(${COMPONENT_LIB} INTERFACE libasrfst.a)
 
 add_prebuilt_library(libtutuClear.a "$ENV{ARMINO_PATH}/../../tuyaos/tuyaos_adapter/include/asr/libtutuClear/libtutuClear.a")
 target_link_libraries(${COMPONENT_LIB} INTERFACE libtutuClear.a)
+
+add_prebuilt_library(libsndxasr.a "$ENV{ARMINO_PATH}/../../tuyaos/tuyaos_adapter/include/asr/sndx_asr/libsndxasr.a")
+target_link_libraries(${COMPONENT_LIB} INTERFACE libsndxasr.a)

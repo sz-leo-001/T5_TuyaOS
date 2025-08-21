@@ -94,4 +94,11 @@ menu "TUYA_SDK"
         string "qspi flash type"
         default "gd25q127c"
 
+    config USE_PRIVATE_HELIX
+        bool "use private helix"
+        default n
+
+    config SPI0_REMAP_PIN
+        bool "remap spi0 pin on cp1"
+        default n
 endmenu

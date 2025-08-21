@@ -4,20 +4,20 @@
     "chipInfoList": [
         "wireless SoC/tuya-customization/Wi-Fi/T5"
     ],
-    "feature": "https://images.tuyacn.com/smart/sdk/d5cb99178c83b8119a014a3f60ed8ecc7c9c5e9a.json",
+    "feature": "https://images.tuyacn.com/smart/sdk/bd61a380f724d293c70d0daae2b356c07662bb9e.json",
     "offShelfReasonCN": "",
     "offShelfReasonEN": "",
-    "sdkDescCN": "Wukong AI 硬件开发框架支持多种大模型，可通过涂鸦云接入国内模型，包括 DeepSeek、豆包、千问、Kimi、元宝等，也兼容海外先进大模型，如 ChatGPT、Claude、Gemini 等。这种多样化的支持使得该框架能够在各种应用场景中灵活运用，为开发者提供强大的工具箱。",
-    "sdkDescEN": "This framework supports multiple large models. It can use Tuya IoT Cloud to access various models in mainland China, including DeepSeek, Doubao, Tongyi Qianwen (Qwen), Kimi, and Tencent Yuanbao. Also, it is compatible with advanced large models outside mainland China, such as ChatGPT, Claude, and Gemini. This diverse support enables the framework to be widely applied in multiple scenarios, providing you with a powerful toolbox.",
+    "sdkDescCN": "Wukong AI 硬件开发框架基于 TuyaOS 构建，继承了 TuyaOS 的诸多优势，如跨平台兼容性、模块化设计、低代码开发、组件化结构，以及卓越的互联互通和安全合规性。同时，该框架在文字、音频、图像处理等功能上进行了显著增强。",
+    "sdkDescEN": "On top of TuyaOS, Wukong AI Hardware Development Framework inherits many of its benefits, such as cross-platform compatibility, modular design, low-code development, component-based architecture, as well as exceptional interconnectivity and security compliance. Meanwhile, this framework has been significantly enhanced in terms of text, audio, and image processing.",
     "sdkId": 320004,
     "sdkName": "tuyaos-ai-T5-T5AI",
-    "sdkVerDescCN": "1. 支持cloudevent playtts、隐私签名等云端能力\n2. 修复深度睡眠唤醒偶现异常的bug",
-    "sdkVerDescEN": "1. support cloudevent\n2. fix deepsleep issue",
-    "sdkVersion": "3.12.14",
-    "sdkVersionFileSize": "16393214",
-    "sdkVersionMd5": "895a7c054fe1c9b74537240b65200449",
+    "sdkVerDescCN": "1. 更新vad算法， 优化人声识别\n2. 更新aec算法，优化唤醒降噪逻辑，优化唤醒距离\n3. 更新唤醒模型，优化唤醒成功率，这次hey-tuya唤醒词\n4. 修复已知问题",
+    "sdkVerDescEN": "1. update vad\n2. update aec\n3. update kws\n4. fix known bugs",
+    "sdkVersion": "3.12.16",
+    "sdkVersionFileSize": "16223024",
+    "sdkVersionMd5": "96281bc8ea8d4e721ca341df7ebf6f55",
     "sdkVersionOffShelf": false,
-    "tuyaosVersion": "TuyaOS-3.12.14",
+    "tuyaosVersion": "TuyaOS-3.12.16",
     "typeCode": "EmbeddedPackage-AI:WuKong",
     "typeNameCN": "AI硬件开发:WuKong",
     "typeNameEN": "AI Development:WuKong",
@@ -27,13 +27,13 @@
     "typeDemoAddr": [],
     "package": {
         "MainPackage": {
-            "Name": "tuyaos-ai_3.12.14_T5_T5AI_0.0.47.tar.gz"
+            "Name": "tuyaos-ai_3.12.16_T5_T5AI_0.0.50.tar.gz"
         },
         "Packages": [],
         "CurrentPackage": {
-            "Name": "tuyaos-ai_3.12.14_T5_T5AI_0.0.47.tar.gz"
+            "Name": "tuyaos-ai_3.12.16_T5_T5AI_0.0.50.tar.gz"
         }
     },
-    "sdkVersionId": "531002",
+    "sdkVersionId": "534028",
     "id": 320004
 }

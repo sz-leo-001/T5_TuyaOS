@@ -184,3 +184,34 @@ OPERATE_RET tkl_cellular_get_ccid(CHAR_T *ccid)
 #endif
     return OPRT_OK;
 }
+
+/**
+ * @brief  get the rssi of the cellular link
+ * 
+ * @param[out]   rssi: rssi value
+ *
+ * @return OPRT_OK on success. Others on error, please refer to tuya_error_code.h
+ */
+OPERATE_RET tkl_cellular_get_rssi(CHAR_T *rssi)
+{
+#if CONFIG_BK_MODEM
+    *rssi = dce_pdp_ctx.rssi;
+#endif
+    return OPRT_OK;
+}
+
+/**
+ * @brief  get the voltage of the cellular module
+ * 
+ * @param[out]   volt: voltage value
+ *
+ * @return OPRT_OK on success. Others on error, please refer to tuya_error_code.h
+ */
+OPERATE_RET tkl_cellular_get_volt(UINT32_T *volt)
+{
+#if CONFIG_BK_MODEM
+    *volt = dce_pdp_ctx.volt;
+#endif
+
+    return OPRT_OK;
+}

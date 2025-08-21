@@ -13,7 +13,6 @@ int reset_count_read(uint8_t *count)
 {
     int      rt = OPRT_OK;
     uFILE   *fp = NULL;
-    int     cnt = 0;
 
     fp = ufopen(RESET_NETCNT_NAME, "r+");
     if(NULL == fp) {
@@ -22,7 +21,7 @@ int reset_count_read(uint8_t *count)
     }
 
     PR_DEBUG("uf open OK");
-    cnt = ufread(fp, count, 1);
+    ufread(fp, count, 1);
     PR_DEBUG("uf file %s read data %d!", RESET_NETCNT_NAME, *count);
 
     rt = ufclose(fp);
@@ -68,7 +67,7 @@ int reset_count_write(uint8_t count)
 }
 
 
-STATIC VOID reset_netconfig_timer(VOID)
+STATIC VOID reset_netconfig_timer(TIMER_ID timer_id, VOID_T *arg)
 {
     reset_count_write(0);
     PR_DEBUG("reset cnt clear!");
@@ -89,10 +88,12 @@ int reset_netconfig_check(void *args)
 
     PR_DEBUG("Reset ctrl data!");
     tuya_iot_wf_gw_fast_unactive(GWCM_OLD, WF_START_SMART_AP_CONCURRENT);
+
+    return OPRT_OK;
 }
 
 
-int reset_netconfig_start(VOID)
+int reset_netconfig_start(VOID_T *data)
 {
     int rt = OPRT_OK;
     uint8_t rstcnt = 0;
@@ -119,5 +120,5 @@ int reset_netconfig_start(VOID)
 int reset_netconfig_init(VOID)
 {
     ty_subscribe_event(EVENT_SDK_EARLY_INIT_OK, "early_init", reset_netconfig_start, SUBSCRIBE_TYPE_ONETIME);
-
+    return OPRT_OK;
 }

@@ -113,7 +113,7 @@ typedef struct _AECContext
     uint8_t  flags;
     uint8_t  mic_swap;
     uint8_t  interweave;
-    uint8_t  dump;
+    uint8_t  relay;
     uint8_t  test;
     uint8_t  vol;
     uint8_t  vol_mem;
@@ -192,6 +192,8 @@ typedef struct _AECContext
     int32_t *RF;
     int32_t *AF;
     int32_t *ang;
+    int32_t *EP;
+    int32_t *EO;
 
     int16_t drc_pos[6];
     int16_t ec_coe[MaxBand];
@@ -222,7 +224,7 @@ typedef struct _AECContext
     int32_t Hold[(FFT_LEN_NB_HF + 1) * 2 * BD];
     #endif
     #if GTCRN_ENABLE
-    void (*gtcrn_proc_fp)(void *pgtcrn, int32_t *spec, uint8_t *scratch);
+    void (*gtcrn_proc_fp)(void *pgtcrn, int32_t *spec, uint8_t *scratch, uint8_t* relay);
     void  *pGTCRN;
     #endif
     int16_t   refbuff[0];
@@ -309,6 +311,9 @@ enum AEC_CTRL_CMD
     AEC_CTRL_CMD_SET_GTTEMP,
     AEC_CTRL_CMD_SET_GTBUFF,
     AEC_CTRL_CMD_SET_GTPROC,
+    AEC_CTRL_CMD_SET_RELAY,
+    AEC_CTRL_CMD_SET_EPBUFF,
+    AEC_CTRL_CMD_SET_EOBUFF,
 };
  
 /**
@@ -550,7 +555,7 @@ void aec_ctrl(AECContext* aec, uint32_t cmd, uint32_t arg);
 void aec_proc(AECContext* aec, int16_t* rin, int16_t* sin, int16_t* out);
 uint32_t aec_ver(void);
  
-void gtcrn_proc(void * pgtcrn, int32_t * spec, uint8_t* scratch);
+void gtcrn_proc(void * pgtcrn,int32_t * spec, uint8_t* buff,uint8_t* relay);
 /**
 
 * @}

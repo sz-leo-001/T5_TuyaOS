@@ -343,11 +343,46 @@ OPERATE_RET tkl_ai_detect_get_result(INT32_T card, TKL_MEDIA_DETECT_TYPE_E type,
 
 OPERATE_RET tkl_ao_clear_buffer(INT32_T card, TKL_AO_CHN_E chn);
 
+typedef enum {
+    TKL_AUDIO_ALG_AEC_NULL = 0,
+    TKL_AUDIO_ALG_AEC_INIT_FLAG,    // AEC init flag, 0: disable, 1: enable
+    TKL_AUDIO_ALG_AEC_EC_DEPTH,     // AEC echo cancellation depth
+    TKL_AUDIO_ALG_AEC_MIC_DELAY,    // AEC mic delay
+    TKL_AUDIO_ALG_AEC_REF_SCALE,    // AEC reference scale
+    TKL_AUDIO_ALG_AEC_VOICE_VOL,    // AEC voice volume
+    TKL_AUDIO_ALG_AEC_TXRX_THR,     // AEC max amplitude of rx audio data
+    TKL_AUDIO_ALG_AEC_TXRX_FLR,     // AEC min amplitude of rx audio data
+    TKL_AUDIO_ALG_AEC_NS_LEVEL,     // AEC noise level: 0/1/2
+    TKL_AUDIO_ALG_AEC_NS_PARA,      // AEC noise value, range:1~8
+    TKL_AUDIO_ALG_AEC_DRC,          // AEC voice volume value, range:0x10~0x1f
+    TKL_AUDIO_ALG_VAD_SPTHR,        // AEC vad SPthr parameter array list[14]
+    TKL_AUDIO_ALG_MAX,
+} TKL_AUDIO_ALG_TYPE;
+
+/**
+ * @brief set audio algorithm parameters
+ *
+ * @param[in] type: audio algorithm type
+ * @param[in] value: parameter value
+ * @return OPRT_OK on success. Others on error, please refer to tkl_error_code.h
+ */
+OPERATE_RET tkl_ai_alg_para_set(TKL_AUDIO_ALG_TYPE type, VOID *para);
+
+/**
+ * @brief get audio algorithm parameters
+ *
+ * @param[in] type: audio algorithm type
+ * @param[out] para: parameter value
+ * @return OPRT_OK on success. Others on error, please refer to tkl_error_code.h
+ */
+OPERATE_RET tkl_ai_alg_para_get(TKL_AUDIO_ALG_TYPE type, VOID *para);
+
 /**
  * @brief init audio test
  * 
  */
 OPERATE_RET tkl_audio_test_init(TKL_AUDIO_IPC_EVENT_CB cb, void *args); 
+
 #ifdef __cplusplus
 }
 #endif

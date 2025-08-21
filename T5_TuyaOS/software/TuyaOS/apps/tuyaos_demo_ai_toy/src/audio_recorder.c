@@ -22,6 +22,7 @@
 #include "tal_mutex.h"
 #include "ty_vad_app.h"
 #include "tuya_ai_asr.h"
+#include "tuya_wakeupword.h"
 #include "tkl_asr.h"
 
 /*============================ TYPES =========================================*/
@@ -112,7 +113,6 @@ int audio_recoder_read(audio_recorder_t *recorder, uint8_t *data, uint16_t datal
 }
 
 
-
 static void audio_recorderer_clear(audio_recorder_t *recorder)
 {
     if (NULL == recorder) {
@@ -185,15 +185,12 @@ static INT_T audio_recorder_frame_put(TKL_AUDIO_FRAME_INFO_T *pframe)
         return 1;
     }
 
-    if (recorder->vad_mode == AUDIO_RECODER_VAD_AUTO) {
-        ty_vad_frame_put(pframe->pbuf, pframe->used_size);
-    }
-
     int  written_size = audio_recorder_write(recorder, pframe->pbuf, (uint16_t)pframe->buf_size);
     if (written_size != pframe->buf_size) {
         TAL_PR_ERR("audio_recoder overflow %d", pframe->buf_size - written_size);
         return 1;
     }
+
 
     return 0;
 }
@@ -305,10 +302,15 @@ int audio_recorder_init(audio_recorder_cfg_t *cfg)
     // init recorder key mode
     if (AUDIO_RECODER_MODE_KEY_HOLD == audio_recorder->mode) {
         audio_recorder->vad_mode = AUDIO_RECODER_VAD_MANIAL;
-    } else if (AUDIO_RECODER_MODE_WAKEUP == audio_recorder->mode ||
-               AUDIO_RECODER_MODE_FREE   == audio_recorder->mode ) {
+        tuya_wakeupword_disable();
+    } else {
+        audio_recorder->vad_mode = AUDIO_RECODER_VAD_AUTO;
+    }
+
+    if (audio_recorder->vad_mode == AUDIO_RECODER_VAD_AUTO) {
         ty_vad_app_start();
         audio_recorder_enable();
+        tuya_wakeupword_enable();
     }
 
     //! start thread
@@ -508,11 +510,6 @@ static int audio_recorder_output(audio_recorder_t *recorder, audio_recorder_stat
     if (stream && stream_size) {
         audio_recoder_read(recorder, stream, stream_size);
 
-        //! WAKEUP WORD DETECT
-        if (AUDIO_RECODER_MODE_WAKEUP == recorder->mode ||
-            AUDIO_RECODER_MODE_FREE   == recorder->mode) {
-            tuya_asr_msg(stream, stream_size);
-        }
     }
 
     //! USER CALL
@@ -555,18 +552,9 @@ static void audio_recorder_task(void *args)
             }
             
             if (AUDIO_RECODER_START_EVENT == event.id) {
-                if (AUDIO_RECODER_MODE_KEY_HOLD != recorder->mode) {
-                    ty_vad_app_start();
-                    audio_recorder_enable();
-                }
                 audio_recorder_callback(recorder, AUDIO_RECODER_START);
-                RECODER_STAT_CHANGE(AUDIO_RECODER_INIT);
-                continue;
             } else if (AUDIO_RECODER_WAKEUP_EVENT == event.id) {
                 audio_recorder_callback(recorder, AUDIO_RECODER_WAKEUP);
-                ty_vad_app_start();
-                audio_recorder_enable();
-                RECODER_STAT_CHANGE(AUDIO_RECODER_INIT);
             } else if (AUDIO_RECODER_VAD_EVENT == event.id) {   //! vad set by extern
                 recorder->vad_flag = event.value;
                 if (recorder->vad_flag) {
@@ -583,23 +571,22 @@ static void audio_recorder_task(void *args)
                 //! FIXME: 除了长按模式,其他都需要VAD检测
                 if (AUDIO_RECODER_MODE_KEY_HOLD == recorder->mode) {
                     recorder->vad_mode = AUDIO_RECODER_VAD_MANIAL;
+                    tuya_wakeupword_disable();
                 } else  {
                     recorder->vad_mode = AUDIO_RECODER_VAD_AUTO;
-                }
-                //! 默认开启录音支持唤醒
-                if (AUDIO_RECODER_MODE_WAKEUP == recorder->mode ||
-                    AUDIO_RECODER_MODE_FREE   == recorder->mode ) {
-                    ty_vad_app_start();
-                    audio_recorder_enable();
+                    tuya_wakeupword_enable();
                 }
             }  else if (AUDIO_RECODER_STOP_EVENT == event.id) {
                 audio_recorder_output(recorder, AUDIO_RECODER_STOP, NULL, 0);
-                if (AUDIO_RECODER_MODE_WAKEUP == recorder->mode ||
-                    AUDIO_RECODER_MODE_FREE   == recorder->mode ) {
-                    ty_vad_app_start();
-                    audio_recorder_enable();
-                }
             }
+            
+            if (AUDIO_RECODER_VAD_AUTO == recorder->vad_mode) {
+                ty_vad_app_start();
+                audio_recorder_enable();
+                RECODER_STAT_CHANGE(AUDIO_RECODER_INIT);
+                continue;
+            }
+            
         } else {
             timeout = 20;
         }
@@ -654,9 +641,9 @@ static void audio_recorder_task(void *args)
         }
         //! mem usage
         static uint16_t mem_usage = 0;
-        if (mem_usage++ >= 1000) {
+        if (mem_usage++ >= 3000) {
             mem_usage = 0;
-            TAL_PR_NOTICE("cpu0 mem usage sram: %d, psram: %d\n",
+            TAL_PR_NOTICE("cpu0 mem free sram: %d, psram: %d\n",
                     tkl_system_get_free_heap_size(),
                     tkl_system_psram_get_free_heap_size());
         }

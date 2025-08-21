@@ -8,6 +8,7 @@
 #include "modules/pm.h"
 #include "media_service.h"
 #include "modules/pm.h"
+#include "tkl_audio_enc.h"
 
 extern void tuya_app_main(void);
 extern void user_reg_usbenum_cb(void);
@@ -202,6 +203,11 @@ extern OPERATE_RET tuya_ipc_init(void);
         bk_pm_module_vote_cpu_freq(PM_DEV_ID_DECODER, PM_CPU_FRQ_480M);
         user_asr_init();
     }
+
+    // init opus encoder server in cpu1
+    extern OPERATE_RET tuya_ai_encoder_opus_server_handle(VOID *para);
+    tkl_audio_enc_server_init(tuya_ai_encoder_opus_server_handle);
+
 extern void tkl_fs_init(void);
     tkl_fs_init();
     // xTaskCreate(__fs_test, "fs_test", 4096, NULL, 6, (TaskHandle_t * const )&__fs_test_handle);
@@ -209,6 +215,9 @@ extern void tkl_fs_init(void);
 
 
 #if (CONFIG_SYS_CPU0)
+    // init opus client in cpu0
+    tkl_audio_enc_client_init();
+
     if(g_wait_cpu0_media_init_done_sem) {
         rtos_set_semaphore(&g_wait_cpu0_media_init_done_sem);
     }

@@ -33,7 +33,7 @@ end
 # Unset irrelevant variables.
 deactivate nondestructive
 
-set -gx VIRTUAL_ENV /home/ln/pj/T5_TuyaOS-3.12.14/software/TuyaOS/vendor/T5/t5_os/projects/tuya_app/tuya_build_env
+set -gx VIRTUAL_ENV /home/leo/pj/T5_TuyaOS-3.12.16/software/TuyaOS/vendor/T5/t5_os/projects/tuya_app/tuya_build_env
 
 set -gx _OLD_VIRTUAL_PATH $PATH
 set -gx PATH "$VIRTUAL_ENV/"bin $PATH

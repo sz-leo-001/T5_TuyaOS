@@ -168,6 +168,17 @@ OPERATE_RET cellular_http_upload_iccid(VOID_T)
  *
  * @return OPRT_OK on success. Others on error, please refer to "tuya_error_code.h".
  */
+STATIC OPERATE_RET __soc_dev_rev_upgrade_info_cb(IN CONST FW_UG_S *fw)
+{
+    TAL_PR_DEBUG("SOC Rev Upgrade Info");
+    TAL_PR_DEBUG("fw->tp:%d", fw->tp);
+    TAL_PR_DEBUG("fw->fw_url:%s", fw->fw_url);
+    TAL_PR_DEBUG("fw->fw_hmac:%s", fw->fw_hmac);
+    TAL_PR_DEBUG("fw->sw_ver:%s", fw->sw_ver);
+    TAL_PR_DEBUG("fw->file_size:%u", fw->file_size);
+
+    return OPRT_OK;
+}
 
 /**
  * @brief SOC device cloud state change callback
@@ -403,18 +414,6 @@ VOID mf_user_enter_mf_callback(VOID)
     return ;
 }
 
-STATIC OPERATE_RET __soc_dev_rev_upgrade_info_cb(IN CONST FW_UG_S *fw)
-{
-    TAL_PR_DEBUG("SOC Rev Upgrade Info");
-    TAL_PR_DEBUG("fw->tp:%d", fw->tp);
-    TAL_PR_DEBUG("fw->fw_url:%s", fw->fw_url);
-    TAL_PR_DEBUG("fw->fw_hmac:%s", fw->fw_hmac);
-    TAL_PR_DEBUG("fw->sw_ver:%s", fw->sw_ver);
-    TAL_PR_DEBUG("fw->file_size:%u", fw->file_size);
-
-    return OPRT_OK;
-}
-
 /**
  * @brief SOC device initialization
  *
@@ -621,18 +620,18 @@ STATIC VOID_T user_main(VOID_T)
     tuya_ai_display_init();
 #endif
 
+#if defined(ENABLE_TUYA_CAMERA) && ENABLE_TUYA_CAMERA == 1
+    tuya_ai_camera_init();
+#endif
     /* Initialization device */
     TAL_PR_DEBUG("device_init in");
 
     TUYA_CALL_ERR_LOG(__soc_device_init());
     app_voice_init();
+#if defined(TUYA_AI_TOY_BATTERY_ENABLE) && (TUYA_AI_TOY_BATTERY_ENABLE == 1)
     TUYA_CALL_ERR_LOG(tuya_ai_toy_battery_init());
-    TUYA_CALL_ERR_LOG(bm_app_imu_init());
-
-
-#if defined(ENABLE_TUYA_CAMERA) && ENABLE_TUYA_CAMERA == 1
-    tuya_ai_camera_init();
 #endif
+    TUYA_CALL_ERR_LOG(bm_app_imu_init());
 
 #if defined(T5AI_BOARD_CELLULAR) && (T5AI_BOARD_CELLULAR == 1)
     TAL_CELLULAR_BASE_CFG_T cfg;
@@ -721,6 +720,13 @@ BOOL_T tuya_asr_enable(VOID_T)
  */
 uint8_t tuya_vad_enable(void)
 {
-    return TRUE;
+    return FALSE;
 }
+
+VOID _tuya_asr_init(VOID_T)
+{
+    extern int tuya_wakeupword_default_init(void);     //! 默认启用涂鸦唤醒算法
+    tuya_wakeupword_default_init();
+}
+
 #endif

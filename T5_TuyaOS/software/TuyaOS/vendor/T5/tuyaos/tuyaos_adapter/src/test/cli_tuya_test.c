@@ -220,6 +220,7 @@ static void cli_scan_cmd(char *pcWriteBuffer, int xWriteBufferLen, int argc, cha
 #include <driver/aon_rtc_types.h>
 static void cli_xxxt_cmd(char *pcWriteBuffer, int xWriteBufferLen, int argc, char **argv)
 {
+#if 0
     float t1 = AON_RTC_MS_TICK_CNT;
     float t2 = (float)AON_RTC_MS_TICK_CNT;
     uint32_t t3 = (uint32_t)AON_RTC_MS_TICK_CNT;
@@ -232,6 +233,13 @@ static void cli_xxxt_cmd(char *pcWriteBuffer, int xWriteBufferLen, int argc, cha
             bk_rtc_get_clock_freq(),
             bk_rtc_get_ms_tick_count(),
             bk_rtc_get_ms_tick_count());
+#endif
+    extern OPERATE_RET tkl_wifi_station_get_conn_ap_rssi(SCHAR_T *rssi);
+
+    SCHAR_T rssi = 0;
+    OPERATE_RET ret = tkl_wifi_station_get_conn_ap_rssi(&rssi);
+
+    bk_printf("rssi: %d, %d\r\n", rssi, ret);
 }
 
 #include <driver/qspi.h>

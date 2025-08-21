@@ -111,6 +111,9 @@ bk_err_t bk_aud_intf_set_aec_para(aud_intf_voc_aec_para_t aec_para, uint32_t val
 /**
  * @brief     Get the aec parameter
  *
+ * @param aec_para the parameter
+ * @param value the parameter value (OUT)
+ * 
  * This API should be called when voice has been initialized and AEC is enable.
  * This API cannot be called in mic and speaker callback.
  *
@@ -118,7 +121,19 @@ bk_err_t bk_aud_intf_set_aec_para(aud_intf_voc_aec_para_t aec_para, uint32_t val
  *    - BK_OK: succeed
  *    - others: other errors.
  */
-bk_err_t bk_aud_intf_get_aec_para(void);
+bk_err_t bk_aud_intf_get_aec_para(aud_intf_voc_aec_para_t aec_para, uint32_t *value);
+
+/**
+ * @brief     Dump the aec parameter
+ *
+ * This API should be called when voice has been initialized and AEC is enable.
+ * This API cannot be called in mic and speaker callback.
+ *
+ * @return
+ *    - BK_OK: succeed
+ *    - others: other errors.
+ */
+bk_err_t bk_aud_intf_dump_aec_para(void);
 
 /*************************************** mic api *********************************************/
 /**

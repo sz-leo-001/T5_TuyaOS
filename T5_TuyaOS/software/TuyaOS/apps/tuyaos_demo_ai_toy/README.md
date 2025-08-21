@@ -141,7 +141,7 @@ make app_config APP_NAME=tuyaos_demo_ai_toy
 
 * #### 🚀 默认参数配置
   ```c
-  // 默认音量
+  // 默认音量。注意，这个默认音量仅在第一次有效，因为设备会记录当前的音量到flash，下次启动会加载。
   #ifndef TY_SPK_DEFAULT_VOL
   #define TY_SPK_DEFAULT_VOL 70
   #endif
@@ -149,9 +149,7 @@ make app_config APP_NAME=tuyaos_demo_ai_toy
   // 默认语言类型（本地提示音）: 0-chinese, 1-english
   #define TY_AI_DEFAULT_LANG 1
   
-  // 默认对话模式，可以按需修改
-  #define TY_AI_DEFAULT_CHAT_MODE TY_AI_TRIGGER_MODE_HOLD
-  
+
   // 低功耗模式，默认关闭，打开这个宏则支持低功耗：TUYA_CPU_SLEEP-普通Wi-Fi低功耗， TUYA_CPU_DEEP_SLEEP-深度睡眠低功耗
   // 进入低功耗之后，通过对话按键可以唤醒设备，退出低功耗状态
   // #define TY_AI_DEFAULT_LOWP_MODE TUYA_CPU_DEEP_SLEEP
@@ -159,10 +157,10 @@ make app_config APP_NAME=tuyaos_demo_ai_toy
   // AI monitor，调试工具，待完善，不要修改
   #define ENABLE_APP_AI_MONITOR 0
   
-  // OPUS编码，默认开启，不要修改
-  #define ENABLE_APP_OPUS_ENCODER 1
+  // 使用云端提示音（提示音保持和角色一样的音色）
+  #define ENABLE_CLOUD_ALERT 0
   
-  // 音频分析功能，用于分析硬件、软件的拾音、回声消除等效果，默认关闭，按需打开
+  // 音频分析功能，用于分析硬件、软件的拾音、回声消除等效果，默认关闭（会消耗大量内存），按需打开
   #define ENABLE_AUDIO_ANALYSIS 0
   ```
   
@@ -177,14 +175,24 @@ make app_config APP_NAME=tuyaos_demo_ai_toy
   每一个开发板对应着一组引脚配置，可以直接使用，也可以按照你自己的硬件修改：
 
   ```c
-  // 按需修改
-  #define TY_AI_TOY_CFG_DEFAULT { \
-      .audio_trigger_pin = TUYA_GPIO_NUM_12, \    // 按键唤醒建：双击切换模式；长按仅在长按模式下拾音；单击在按键模式下唤醒，其他模式打断对话。
-      .spk_en_pin = TUYA_GPIO_NUM_28, \           // mute 控制引脚
-      .led_pin = TUYA_GPIO_NUM_1, \               // led 控制引脚
-      .trigger_mode = TY_AI_DEFAULT_CHAT_MODE, \  // 对话模式，共4种，具体参考对话模式切换部分
-  }
-  
+    // 按需修改
+    // default pins
+    #define TUYA_AI_TOY_AUDIO_TRIGGER_PIN   TUYA_GPIO_NUM_12    // 对话模式切换按钮
+    #define TUYA_AI_TOY_SPK_EN_PIN          TUYA_GPIO_NUM_28    // 喇叭mute
+    #define TUYA_AI_TOY_LED_PIN             TUYA_GPIO_NUM_1     // LED（单色）
+
+    // default mode
+    #define TUYA_AI_TOY_DEFAULT_CHAT_MODE   TY_AI_TRIGGER_MODE_HOLD // 默认对话模式是长按对话
+
+    // default display
+    #define LCD_DEV_NAME     "ili9488"
+    #define LCD_WIDTH        320
+    #define LCD_HEIGHT       480
+    #define LCD_ROTATION     TKL_DISP_ROTATION_0
+    #define LCD_FPS          10
+
+    // enable ai opus encode
+    #define ENABLE_APP_OPUS_ENCODER 0   // 注意，开启之后会比较消耗CPU，但会减少上传的数据量
   ```
   
 
@@ -216,9 +224,9 @@ make app_config APP_NAME=tuyaos_demo_ai_toy
       (__cfg)->mode           = __spk_mode;                \
       (__cfg)->total_ms       = AUDIO_RECORDER_TOTAL_TIME; \ // 缓存buffer空间
       (__cfg)->slice_ms       = AUDIO_RECORDER_SLICE_TIME; \ // 每次上传100ms的音频数据
-      (__cfg)->vad_off_ms     = 300;                       \ // vad激活之前500ms数据缓存起来
-      (__cfg)->vad_active_ms  = 300;                       \ // 连续300ms检测到vad信号即认为有有效人声，将这300ms和500ms一起上传
-      (__cfg)->vad_silence_ms = 800;                       \ // vad 超时，超过这个时间没检测到vad即结束对话，可以调整，但会导致响应时间变慢 
+      (__cfg)->vad_off_ms     = 300;                       \ // 已无效，忽略 
+      (__cfg)->vad_active_ms  = 300;                       \ // 已无效，忽略 
+      (__cfg)->vad_silence_ms = 800;                       \ // 已无效，忽略 
       (__cfg)->spk_io         = __spk_io;                  \
       (__cfg)->spk_io_level   = __spk_io_level;            \
       (__cfg)->output_cb      = __user_cb;                 \
@@ -233,6 +241,7 @@ make app_config APP_NAME=tuyaos_demo_ai_toy
 
   > 提示词语音文件体积较大，需要注意不要超出固件最大支持的体积，否则会编译失败。如果需要较大的内置语音，需要外挂flash，将这些语音存储在外部flash上的文件系统中。
 
+  > 目前云端提示音设备代码已经支持，但是云端的功能还没完全发布，需要等云端发布之后才能使用。
   
 
 ### 眼睛表情修改
@@ -354,6 +363,7 @@ make app_config APP_NAME=tuyaos_demo_ai_toy
 
 注意：最多保存 `30` 秒音频数据。
 
+调试过程参考[T5语音调试指南](./docs/T5音频调试指南.md)。
 
 
 ### 电池电量管理
@@ -373,7 +383,7 @@ make app_config APP_NAME=tuyaos_demo_ai_toy
 ```
 
 * `TUYA_CPU_DEEP_SLEEP`：`50ua`左右，需要重新启动，响应速度较慢
-* `TUYA_CPU_SLEEP`：`10ma` 左右，可以快速响应控制。
+* `TUYA_CPU_SLEEP`：`10ma` 左右，可以快速响应控制（如果无法精确控制程序的关闭相关软件功能，可以先使用深度睡眠来满足功耗要求）。
 * 长保活低功耗：还在调整，待发布。
 
 
@@ -381,7 +391,7 @@ make app_config APP_NAME=tuyaos_demo_ai_toy
 默认处于 `待命` 状态下十分钟即进入低功耗状态，开发者可以按需修改：
 
 ```c
-#define TOY_DEEPSLEEP_TIMEOUT          (10 * 60 * 1000)      // 10min
+#define TOY_DEEPSLEEP_TIMEOUT          (10 * 60 * 1000)      // 10min，可按需修改
 ```
 
 
@@ -408,27 +418,22 @@ make app_config APP_NAME=tuyaos_demo_ai_toy
 示例在 [`T5AI_BOARD ROBOT`]() 上支持双数字麦，需要配置示例选择 [`T5AI_BOARD ROBOT`]() ，硬件原理图请参考 [T5AI 机器狗原理图](./docs/T5AI-DOG_V1.pdf)。通过双数字麦可以进行指向性的降噪，也可以进行有限的声源定位。
 
 * 开启双数字麦
-
-  需要修改 `vendor/T5/t5_os/projects/tuya_app/config/bk7258_cp1/config` 文件，按一下代码修改配置：
-
-  ```c
-  # for dmac DMA
-  CONFIG_DMA_LOGIC_CHAN_CNT=8
-
   
-  #for dual dmic
-  CONFIG_AUDIO_DMIC=y
-  #for dual mic enc process
-  CONFIG_DMIC_DUAL_NC_ALGRITHMS_OPEN=y
+  ```c
+    make app_config APP_NAME=tuyaos_demo_ai_toy
   ```
 
-  
+    配置完成之后（选择 [`T5AI_BOARD EVB`](https://developer.tuya.com/cn/docs/iot/T5AI-EVB-DATA-SHEET?id=Keghpxqt6wcal)），必须运行上述命令生成新的 `tuya_app_config.h` 文件，否则配置不会生效。
 
+  
 * 指向性降噪
 
   默认左声道为主麦，右声道为辅麦，主麦拾音，辅麦方向来的声音会被抑制。所以两个数字麦一般是前后布置，喇叭放置于辅麦方向，以提高喇叭的回声消除效果；同时，辅麦方向的杂声、人声也会被抑制，以提高打断的效果。
 
   ![](https://images.tuyacn.com/fe-static/docs/img/a20ed927-47dc-40fb-81f4-f9f69ccf266e.png)
+
+* 左右麦
+  开发中，敬请期待...
 
 * 声源定位
 

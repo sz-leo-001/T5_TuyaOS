@@ -22,7 +22,6 @@
 #define __TUYA_LAN_FILE_H__
 
 #include "tuya_cloud_types.h"
-#include "tuya_svc_lan_rtsp.h"
 #include "tuya_transporter.h"
 
 #ifdef __cplusplus

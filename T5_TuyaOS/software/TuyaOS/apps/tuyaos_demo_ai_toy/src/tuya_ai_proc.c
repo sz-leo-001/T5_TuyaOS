@@ -10,10 +10,10 @@
 #include <float.h>  // 为 FLT_MAX 提供定义
 
 //!  video
-#define MAX_INPUT_RINGBUG_SIZE          (128*1024)
+#define MAX_INPUT_RINGBUG_SIZE          (64*1024)
 #define MAX_INPUT_BUF_SIZE              (16*1024)
 #define LLM_IDLE_TIMEOUT                (30 * 1000)
-#define LLM_TTS_TIMEOUT                 (10 * 1000)
+#define LLM_TTS_TIMEOUT                 (15 * 1000)
 #define LLM_ASR_TIMEOUT                 (15 * 1000)
 
 #if defined(BM_RMS_VOLUME) && (BM_RMS_VOLUME == 1)
@@ -72,26 +72,76 @@ STATIC VOID ai_proc_tts_timeout(TIMER_ID timer_id, VOID_T *arg)
         TAL_PR_WARN("output_cb is NULL for AI_PROC_TTS_TIMEOUT");
     }
 }
+int ty_ai_proc_video_write(ty_ai_proc_t *llm, uint8_t *data, uint16_t datalen)
+{
+    int rt = 0;
+
+    tal_mutex_lock(llm->video_mutex);
+    if (tuya_ring_buff_used_size_get(llm->video_ringbuf)) {
+        tuya_ring_buff_reset(llm->video_ringbuf);
+    }
+    rt = tuya_ring_buff_write(llm->video_ringbuf, data, datalen);
+    tal_mutex_unlock(llm->video_mutex);
+
+    return rt;
+}
+
+
+int ty_ai_proc_video_push(ty_ai_proc_t *llm)
+{
+    int rt   = 0;
+    int size = 0;
+
+    tal_mutex_lock(llm->video_mutex);
+    size = tuya_ring_buff_read(llm->video_ringbuf, llm->video_buf, MAX_INPUT_BUF_SIZE * 2);
+    if (size > 0) {
+        ai_proc_msg_t msg = {
+            .event   = AI_PROC_VIDEO_EVENT,
+            .data    = NULL,
+            .datalen = 0,
+        };
+        msg.data =  tkl_system_psram_malloc(size + 1);
+        if (NULL == msg.data) {
+            TAL_PR_NOTICE("tkl_system_psram_malloc failed");
+            tal_mutex_unlock(llm->video_mutex);
+            return OPRT_MALLOC_FAILED;
+        }
+        msg.datalen = size;
+        memcpy(msg.data, llm->video_buf, size);
+        msg.data[size] = 0;
+        rt = tal_queue_post(llm->event, &msg, 0);
+        TAL_PR_DEBUG("AI_PROC_VIDEO_EVENT");
+    }
+    tal_mutex_unlock(llm->video_mutex);
+
+    return rt;
+}
+
+
 
 int ty_ai_proc_event_send(ty_ai_proc_t *llm, int event, uint8_t *data, uint16_t datalen)
 {
     int rt = 0;
     ai_proc_msg_t msg = {0};
 
-    msg.event = event;
-
     if (!ty_ai_chat_is_online()) {
         TAL_PR_DEBUG("ai is not online");
         return OPRT_NETWORK_ERROR;
     }
 
+    msg.event   = event;
+    msg.data    = NULL;
+    msg.datalen = 0;
+
     if (data && datalen) {
         if (AI_PROC_VIDEO_EVENT == event) {
-            msg.data    = NULL;
-            msg.datalen = 0;
+        #if ENABLE_VIDEO_ONE_FRAME
+            return ty_ai_proc_video_write(llm, data, datalen);
+        #else
             tal_mutex_lock(llm->video_mutex);
             tuya_ring_buff_write(llm->video_ringbuf, data, datalen);
             tal_mutex_unlock(llm->video_mutex);
+        #endif
         } else {
             msg.data =  tkl_system_psram_malloc(datalen + 1);
             if (NULL == msg.data) {
@@ -109,6 +159,12 @@ int ty_ai_proc_event_send(ty_ai_proc_t *llm, int event, uint8_t *data, uint16_t 
         TAL_PR_DEBUG("ai llm send faied %d", rt);
         tkl_system_psram_free(msg.data);
     }
+
+    #if ENABLE_VIDEO_ONE_FRAME
+    if (AI_PROC_AUDIO_EVENT == event) {
+        ty_ai_proc_video_push(llm);
+    }
+    #endif
 
     return rt;
 }
@@ -150,7 +206,7 @@ STATIC OPERATE_RET ai_proc_skill_process(ty_ai_proc_t *llm, AI_CHAT_SKILL_T *ski
                 return OPRT_COM_ERROR;
             }
         } else {
-            TAL_PR_DEBUG("unknown action: %s", action ? action->valuestring : "NULL");
+            TAL_PR_DEBUG("unknown action: %s", action->valuestring);
             return OPRT_INVALID_PARM;
         }
     }
@@ -393,6 +449,12 @@ static int ai_proc_audio_process(ty_ai_proc_t *llm,  ai_proc_msg_t *msg)
                 .channels = AUDIO_CHANNELS_MONO,
                 .bits_per_sample = 16,
             },
+            .tts_cfg = {
+                .tts_overwrite = 1,
+                .bit_rate = 64000, // 64kbps
+                .sample_rate = 16000,
+                .format = "mp3",
+            },
         };
 #else
         TY_AI_CHAT_UPLOAD_PARA_T upload_para = {
@@ -402,6 +464,12 @@ static int ai_proc_audio_process(ty_ai_proc_t *llm,  ai_proc_msg_t *msg)
                 .sample_rate = 16000,
                 .channels = AUDIO_CHANNELS_MONO,
                 .bits_per_sample = 16,
+            },
+            .tts_cfg = {
+                .tts_overwrite = 1,
+                .bit_rate = 64000, // 64kbps
+                .sample_rate = 16000,
+                .format = "mp3",
             },
         };
 #endif
@@ -455,6 +523,7 @@ static int ai_proc_audio_process(ty_ai_proc_t *llm,  ai_proc_msg_t *msg)
     }
 
     tal_sw_timer_start(llm->asr_timer, LLM_ASR_TIMEOUT, TAL_TIMER_ONCE);
+
     return OPRT_OK;
 }
 
@@ -463,11 +532,19 @@ static int ai_proc_video_process(ty_ai_proc_t *llm,  ai_proc_msg_t *msg)
 {
     int rt = OPRT_OK;
     uint32_t  read_size;
-    if (!llm || !llm->video_mutex || !llm->video_ringbuf || !llm->video_buf) {  // 增加参数检查
-        TAL_PR_ERR("invalid parameters in ai_proc_video_process");
-        return OPRT_INVALID_PARM;
+
+#if ENABLE_VIDEO_ONE_FRAME
+    if (!(llm->status & AI_PROC_VIDEO)) {
+        llm->status |= AI_PROC_VIDEO;
+        TAL_PR_NOTICE("AI_PROC_VIDEO START");
+        return tuya_ai_video_proto_upload_data(AI_STREAM_START, msg->data, msg->datalen);
     }
 
+    if ((llm->status & AI_PROC_VIDEO)) {
+        TAL_PR_NOTICE("AI_PROC_VIDEO DATA");
+        TUYA_CALL_ERR_RETURN(tuya_ai_video_proto_upload_data(AI_STREAM_ING, msg->data, msg->datalen));
+    }
+#else
     tal_mutex_lock(llm->video_mutex);
     read_size = tuya_ring_buff_read(llm->video_ringbuf, llm->video_buf, MAX_INPUT_BUF_SIZE * 2);
     tal_mutex_unlock(llm->video_mutex);
@@ -484,8 +561,10 @@ static int ai_proc_video_process(ty_ai_proc_t *llm,  ai_proc_msg_t *msg)
     }
 
     if ((llm->status & AI_PROC_VIDEO) && read_size) {
+        TAL_PR_NOTICE("AI_PROC_VIDEO DATA");
         TUYA_CALL_ERR_RETURN(tuya_ai_video_proto_upload_data(AI_STREAM_ING, llm->video_buf, read_size));
     }
+#endif
 
     return OPRT_OK;
 }

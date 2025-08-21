@@ -11,15 +11,17 @@ extern "C" {
 
 typedef OPERATE_RET (*TKL_AUDIO_ENC_HANDLE)(VOID *para);
 
-OPERATE_RET tkl_audio_enc_init(VOID);
+typedef VOID_T (*TKL_AUDIO_ENC_IPC_CB)(VOID *buf, UINT_T len, VOID *args);
+
+OPERATE_RET tkl_audio_enc_client_init(VOID);
+
+OPERATE_RET tkl_audio_enc_server_init(TKL_AUDIO_ENC_HANDLE enc_handle);
 
 OPERATE_RET tkl_audio_enc_deinit(VOID);
 
-OPERATE_RET tkl_audio_enc_proc(VOID *enc_para);
+OPERATE_RET tkl_audio_enc_request(VOID *enc_para);
 
-OPERATE_RET tkl_audio_enc_req_handle(TKL_IPC_HANDLE handle, UINT8_T *buf, UINT32_T buf_len);
-
-OPERATE_RET tkl_audio_enc_resp_handle(TKL_IPC_HANDLE handle, UINT8_T *buf, UINT32_T buf_len);
+OPERATE_RET tkl_audio_enc_ipc_func_cb(TKL_IPC_HANDLE handle, UINT8_T *buf, UINT32_T buf_len);
 
 #ifdef __cplusplus
 }

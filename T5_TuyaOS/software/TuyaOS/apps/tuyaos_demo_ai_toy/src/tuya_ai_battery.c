@@ -15,6 +15,7 @@
 #include "base_event.h"
 #include "smart_frame.h"
 #include "tuya_ai_display.h"
+#if defined(TUYA_AI_TOY_BATTERY_ENABLE) || TUYA_AI_TOY_BATTERY_ENABLE == 1
 
 #define ADC_CONV_TIMES  8
 #define ADC_TASK_DELAY_TIME  20
@@ -253,6 +254,9 @@ static void __voltage_convert_task(void* arg)
             if (!is_charging) {
                 is_charging = TRUE;
                 tuya_ai_battery_force_upload();
+			    #ifdef ENABLE_TUYA_UI                   
+                tuya_ai_display_msg(&last_capacity, 1, TY_DISPLAY_TP_STAT_BATTERY);
+                #endif
             } 
             last_capacity = 0xff;
             tkl_system_sleep(ADC_TASK_DELAY_TIME);
@@ -261,6 +265,9 @@ static void __voltage_convert_task(void* arg)
             if (is_charging) {
                 is_charging = FALSE;
                 tuya_ai_battery_force_upload();
+                #ifdef ENABLE_TUYA_UI                   
+                tuya_ai_display_msg(&last_capacity, 1, TY_DISPLAY_TP_STAT_BATTERY);
+                #endif
             }
         }
 
@@ -298,6 +305,9 @@ static void __voltage_convert_task(void* arg)
                     // 不相等再打印
                     if( cap != last_capacity) {
                         last_capacity = cap;
+                        #ifdef ENABLE_TUYA_UI   
+                        tuya_ai_display_msg(&last_capacity, 1, TY_DISPLAY_TP_STAT_BATTERY);
+                        #endif
                     }
 
                     PR_NOTICE("battery cap update: %u", last_capacity);
@@ -358,11 +368,11 @@ int __tuya_ai_battery_init(ai_battery_conf_t *conf)
             PR_ERR("%s, voltage/cap map is NULL", __func__);
             return -1;
         }
-        //adc_chan = tkl_io_pin_to_func(conf->adc.adc_gpio, TUYA_IO_TYPE_ADC);
-       // if (adc_chan == OPRT_NOT_SUPPORTED) {
-        //    PR_ERR("%s, adc pin is not support", __func__);
-        //    return -1;
-       // }
+        adc_chan = tkl_io_pin_to_func(conf->adc.adc_gpio, TUYA_IO_TYPE_ADC);
+        if (adc_chan == OPRT_NOT_SUPPORTED) {
+            PR_ERR("%s, adc pin is not support", __func__);
+            return -1;
+        }
         PR_NOTICE("%s, adc pin: %d", __func__, conf->adc.adc_gpio);
 
         TUYA_ADC_BASE_CFG_T cfg;
@@ -464,7 +474,7 @@ typedef enum {
 BOOL_T __tuya_ai_toy_battery_is_charging(void)
 {
     TUYA_GPIO_LEVEL_E level = TUYA_GPIO_LEVEL_NONE;
-    tkl_gpio_read(TUYA_AI_TOY_CHARGE, &level);
+    tkl_gpio_read(TUYA_AI_TOY_CHARGE_PIN, &level);
     //TAL_PR_NOTICE("battery_is_charging level: %d", level);
 
     return level == TUYA_GPIO_LEVEL_LOW;
@@ -487,17 +497,14 @@ STATIC int __tuya_ai_toy_battery_callback(uint8_t current_capacity)
         batt_cap_dp_info[0].value.dp_value = current_capacity;
         batt_cap_dp_info[0].time_stamp = 0;
 
-        batt_cap_dp_info[1].dpid = 4;
+        batt_cap_dp_info[1].dpid = 5;
         batt_cap_dp_info[1].type = PROP_ENUM;
         batt_cap_dp_info[1].value.dp_enum = BATTERY_NO_CHARGE;
         batt_cap_dp_info[1].time_stamp = 0;
 
-        if ((last_report_capacity != current_capacity)||(charge_flag==1))
-        {
-            dev_report_dp_json_async_force(NULL, &batt_cap_dp_info, 2);
-            last_report_capacity = current_capacity;
-        }
-        charge_flag = 0;
+        dev_report_dp_json_async_force(NULL, &batt_cap_dp_info, 2);
+
+        last_report_capacity = current_capacity;
 
         // // 低电量亮红灯
         // if (current_capacity <= 20) {
@@ -508,17 +515,14 @@ STATIC int __tuya_ai_toy_battery_callback(uint8_t current_capacity)
     } else {
         TAL_PR_NOTICE("%s, in charge:%d", __func__, current_capacity);
         TY_OBJ_DP_S batt_cap_dp_info;
-        batt_cap_dp_info.dpid = 4;
+        batt_cap_dp_info.dpid = 5;
         batt_cap_dp_info.type = PROP_ENUM;
         batt_cap_dp_info.value.dp_enum = BATTERY_CHARGEING;
         batt_cap_dp_info.time_stamp = 0;
         // 充电时候关闭低电量灯
         // __tuya_ai_toy_battery_led_off();
-        if (charge_flag == 0)
-        {
-            charge_flag = 1;
-            dev_report_dp_json_async_force(NULL, &batt_cap_dp_info, 1);
-        }
+
+        dev_report_dp_json_async_force(NULL, &batt_cap_dp_info, 1);
     }
     return 0;
 }
@@ -567,8 +571,8 @@ OPERATE_RET tuya_ai_toy_battery_init(VOID)
     // 充电状态IO
     TUYA_GPIO_BASE_CFG_T cfg;
     cfg.direct = TUYA_GPIO_INPUT;
-    cfg.mode = TUYA_GPIO_PULLUP;
-    tkl_gpio_init(TUYA_AI_TOY_CHARGE, &cfg);
+    cfg.mode = TUYA_GPIO_FLOATING;
+    tkl_gpio_init(TUYA_AI_TOY_CHARGE_PIN, &cfg);
 
     // battery monitor init
     __tuya_ai_battery_init(&conf);
@@ -582,3 +586,4 @@ OPERATE_RET tuya_ai_toy_battery_uninit(void)
     return OPRT_OK;
 }
 
+#endif

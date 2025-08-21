@@ -43,7 +43,9 @@
 static const CHAR_T * AUDIO_ANALYSIS_TYPE_STR[] = {
     "SINGLE",
     "RANG",
-    "SWEEP"
+    "SWEEP",
+    "SWEEPSPECIAL",
+    "MINSIN"
 };
 
 static double pi = 3.14159265358979f;
@@ -125,6 +127,60 @@ int generate_sweep_pcm(char *signal, int sr, int f0, int f1, int amp, int t)
     return 0;
 }
 
+/*注意时长！*/
+int generate_sweep_special_pcm(char *signal, int sr)
+{
+    short freq_table[22] = {1000, 7500, 5800, 4500, 3500, 2750, 2150, 1700, 1300, 1000,
+                                785, 600, 475, 370, 285, 225, 175, 135, 100, 80, 65, 50};
+    float tlen[22] = {0.5, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 
+                        0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.5, 0.5, 0.5};
+
+    float totaltime = 0.0f;
+    for (int i=0; i<21; i++) {
+        totaltime += tlen[i];
+    }
+    TAL_PR_DEBUG("total time = %.3f, \n", totaltime);
+    int buffsize = (int)(totaltime*sr);
+    
+    int16_t *s = (int16_t *)(signal);
+    int bias = 0;
+    double phi = 0.0;
+    for (int i=0; i<21; i++) {          
+        short tt = (short)(tlen[i]*sr);       
+        for (int j=0; j<tt; j++) {    
+            phi = phi + 2*pi*freq_table[i]/sr; 
+            bias += 1;    
+            *(s + bias) =  (int16_t)(0.5*sinf(phi)*32767.0); // 振幅系数固定0.8(-2dB) 0.5(-6dB)            
+        }
+    }    
+}
+
+int generate_min_signal_pcm(char *signal, int sr, int amp, int t)
+{
+    int16_t *s = (int16_t *)signal;
+    double a = powf(10, amp/20.0f);
+    TAL_PR_DEBUG("amp = %d, %.3f\n", amp, a);    
+    
+    int samples = sr*t;
+    for (int i=0; i<samples; i++) {
+        #if 0
+        if (i%4==0) {
+            s[i] = 0;
+        } else if (i%4==1) {
+            s[i] = -1;
+        } else if (i%4==2) {
+            s[i] = 0;
+        } else if (i%4==3) {
+            s[i] = 1;
+        }
+        #endif
+        s[i] = (int16_t)(a*sin(2*pi*1000*i*1.0f/sr)*32767 + ((float)tal_system_get_random(0xFF)/0xFF) * 2.0 - 1.0);        
+    }
+    return 0;
+}
+
+
+
 OPERATE_RET audio_analysis_play(AUDIO_ANALYSIS_TYPE_E type, AUDIO_ANALYSIS_PARAMS_T *params)
 {
     OPERATE_RET rt = OPRT_OK;
@@ -195,6 +251,37 @@ OPERATE_RET audio_analysis_play(AUDIO_ANALYSIS_TYPE_E type, AUDIO_ANALYSIS_PARAM
             memset(signal, 0, signal_len);
             // 生成扫频信号
             generate_sweep_pcm(signal + 44, sr, f0, f1, amp, t);
+        } break;
+        case AUDIO_ANALYSIS_TYPE_SWEEPSPECIAL: {
+            int sr = params->sr; // 采样率（Hz）
+            int t = params->t; // 时长（秒），至少7.4s
+
+            signal_len = t * sr * sizeof(int16_t) + 44; // 10秒的采样点数 + WAV头
+            signal = (CHAR_T *)tkl_system_psram_malloc(signal_len);
+            if (signal == NULL) {
+                TAL_PR_ERR("malloc audio analysis signal fail");
+                return OPRT_MALLOC_FAILED;
+            }
+            memset(signal, 0, signal_len);
+            // 生成特殊扫频信号
+            generate_sweep_special_pcm(signal + 44, sr);
+        } break;
+        case AUDIO_ANALYSIS_TYPE_MINSIN: {
+            // 最小单频
+            int amp = params->amp; // 振幅（dB）
+            int t = params->t; // 时长（秒）
+            int sr = params->sr; // 采样率（Hz）
+            int freq = params->freq; // 频率（Hz）
+
+            signal_len = sr * t * sizeof(int16_t) + 44; // 采样点数 + WAV头
+            signal = (CHAR_T *)tkl_system_psram_malloc(signal_len);
+            if (signal == NULL) {
+                TAL_PR_ERR("malloc audio analysis signal fail");
+                return OPRT_MALLOC_FAILED;
+            }
+            memset(signal, 0, signal_len);
+            // 生成最小单频信号
+            generate_min_signal_pcm(signal + 44, sr, amp, t);
         } break;
         default: {
             TAL_PR_ERR("Unsupported audio analysis type: %d", type);

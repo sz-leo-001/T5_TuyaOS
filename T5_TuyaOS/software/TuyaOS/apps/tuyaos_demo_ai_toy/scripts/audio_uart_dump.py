@@ -12,7 +12,8 @@ class SerialTerminal:
         self.dump_files = {
             '0': {'file': None, 'name': 'dump_mic.pcm', 'active': False, 'length': 0},
             '1': {'file': None, 'name': 'dump_ref.pcm', 'active': False, 'length': 0},
-            '2': {'file': None, 'name': 'dump_aec.pcm', 'active': False, 'length': 0}
+            '2': {'file': None, 'name': 'dump_aec.pcm', 'active': False, 'length': 0},
+            '3': {'file': None, 'name': 'dump_asr.pcm', 'active': False, 'length': 0}
         }
         self.current_dump_channel = None
         self.last_data_time = 0
@@ -35,7 +36,7 @@ class SerialTerminal:
         try:
             self.ser = serial.Serial(
                 port=port_name,
-                baudrate=2000000,
+                baudrate=460800,
                 timeout=0.1
             )
             time.sleep(0.5)  # 等待串口初始化
@@ -191,7 +192,7 @@ def main():
     # 打开串口
     if not terminal.open_port(selected_port):
         return
-    print(f"已打开串口: {selected_port}, 波特率: 2M")
+    print(f"已打开串口: {selected_port}, 波特率: 460800")
     
     # 启动读取线程
     terminal.start_reading()
@@ -201,13 +202,22 @@ def main():
     print("start       - 启动录音")
     print("stop        - 停止录音")
     print("reset       - 重置录音")
-    print("dump 0      - 转储参考通道到 dump_mic.pcm")
-    print("dump 1      - 转储麦克风通道到 dump_ref.pcm")
+    print("dump 0      - 转储麦克风通道到 dump_mic.pcm")
+    print("dump 1      - 转储参考通道到 dump_ref.pcm")
     print("dump 2      - 转储AEC通道到 dump_aec.pcm")
-    print("bg 0        - 5s white")
-    print("bg 1        - 5s 1K-0dB (bg 1 1000)")
-    print("bg 2        - 4s sweep frequency")
+    print("dump 3      - 转储ASR通道到 dump_asr.pcm")
+    print("bg 0        - white noise")
+    print("bg 1        - 1K-0dB (bg 1 1000)")
+    print("bg 2        - sweep frequency constantly")
+    print("bg 3        - sweep discrete frequency")
+    print("bg 4        - min single frequency")
     print("volume 50   - 设置音量为 50%")
+    print("micgain 50   - default micgain=70")
+    print("alg set <para> <value> - 设置音频算法参数 (如: alg set aec_ec_depth 1)")
+    print("alg set vad_SPthr <0-13> <value> - 设置音频算法参数 (如: alg set vad_SPthr 0 1000)")
+    print("alg get <para> - 获取音频算法参数 (如: alg get aec_ec_depth)")
+    print("alg get vad_SPthr <0-13> - 获取音频算法参数 (如: alg get vad_SPthr 0)")
+    print("alg dump    - 转储音频算法参数")
     print("quit        - 退出程序")
     
     # 检查并覆盖已存在的文件
@@ -218,18 +228,19 @@ def main():
     
     try:
         while True:
-            user_input = input("> ").strip().lower()
+            user_input = input("> ").strip()
             
             if user_input == 'quit':
                 break
             
             # 处理dump命令
-            elif user_input in ['dump 0', 'dump 1', 'dump 2']:
+            elif user_input in ['dump 0', 'dump 1', 'dump 2', 'dump 3']:
                 channel = user_input.split()[1]
                 terminal.start_dump(channel)
             
             # 处理其他命令
-            elif user_input in ['start', 'stop', 'reset', 'bg 0', 'bg 1', 'bg 2']:
+            # 新增的命令处理放这里
+            elif user_input in ['start', 'stop', 'reset', 'bg 0', 'bg 1', 'bg 2', 'bg 3', 'bg 4']:
                 terminal.send_command(user_input)
             # 处理 bg 1 单频率命令
             elif user_input.startswith('bg 1 '):
@@ -237,10 +248,45 @@ def main():
             # 处理音量设置
             elif user_input.startswith('volume '):
                 terminal.send_command(user_input)
-            
+            elif user_input.startswith('micgain '):
+                terminal.send_command(user_input)
+            elif user_input.startswith('alg set '):
+                parts = user_input.split()
+                if len(parts) == 4:
+                    terminal.send_command(f"alg set {parts[2]} {parts[3]}")
+                elif len(parts) == 5:
+                    # SPthr 参数需要两个值
+                    idx = parts[3] # 0~13
+                    value = parts[4] # 0~65535
+                    # check if idx is a number
+                    if idx.isdigit() and 0 <= int(idx) <= 13:
+                        # 拼接命令 spthr_idx[8] || rev[8] || value[16]
+                        terminal.send_command(f"alg set {parts[2]} {(int(idx) << 24) | (int(value) & 0xFFFF)}")
+                        print(f"设置 SPthr idx={idx}, value={value}, real value={(int(idx) << 24) | (int(value) & 0xFFFF)}")
+                    else:
+                        print("SPthr 参数错误: idx 应在 0~13 之间")
+                        print("命令格式错误: alg set vad_SPthr <idx> <value>")
+                else:
+                    print("命令格式错误: alg set <para> <value>")
+            elif user_input.startswith('alg get '):
+                parts = user_input.split()
+                if len(parts) == 3:
+                    terminal.send_command(f"alg get {parts[2]}")
+                elif len(parts) == 4 and parts[2] == 'vad_SPthr':
+                    idx = parts[3]
+                    if idx.isdigit() and 0 <= int(idx) <= 13:
+                        terminal.send_command(f"alg get vad_SPthr {(int(idx) << 24)}")
+                    else:
+                        print("SPthr 参数错误: idx 应在 0~13 之间")
+                else:
+                    print("命令格式错误: alg get <para> 或 alg get vad_SPthr <idx>")
+            elif user_input.startswith('alg dump'):
+                terminal.send_command("alg dump")
+            elif user_input in ['netdump 0', 'netdump 1', 'netdump 2']:
+                terminal.send_command(user_input)
             # 提示支持命令
             else:
-                print("支持的命令: start, stop, reset, dump 0, dump 1, dump 2, bg 0, bg 1, bg 2, quit")
+                print("支持的命令: start, stop, reset, dump 0, dump 1, dump 2, bg 0, bg 1, bg 2, bg 3, bg 4, etc. quit")
     except KeyboardInterrupt:
         print("\n程序中断")
     finally:

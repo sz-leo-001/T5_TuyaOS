@@ -19,6 +19,12 @@
 extern "C" {
 #endif
 
+#define AI_PT_CUSTOM_LOG  60        // Custom pt type for log messages
+
+#define AI_EVENT_MONITOR_FILTER     0xF000  // Filter for AI event monitor type filtering
+#define AI_EVENT_MONITOR_ALG_CTRL   0xF001  // Filter for AI event monitor algorithm control
+#define AI_EVENT_MONITOR_INVALID    0xFFFF  // Invalid event monitor type
+
 /**
  * @brief AI monitor message types
  */
@@ -70,20 +76,6 @@ typedef struct {
 OPERATE_RET tuya_ai_monitor_init(CONST ai_monitor_config_t *config);
 
 /**
- * @brief start AI monitor TCP server
- *
- * @return OPRT_OK on success. Others on error, please refer to tuya_error_code.h
- */
-OPERATE_RET tuya_ai_monitor_start(VOID);
-
-/**
- * @brief stop AI monitor TCP server
- *
- * @return OPRT_OK on success. Others on error, please refer to tuya_error_code.h
- */
-OPERATE_RET tuya_ai_monitor_stop(VOID);
-
-/**
  * @brief deinitialize AI monitor TCP server
  *
  * @return OPRT_OK on success. Others on error, please refer to tuya_error_code.h
@@ -119,7 +111,33 @@ OPERATE_RET tuya_ai_monitor_broadcast(USHORT_T id, AI_BIZ_ATTR_INFO_T *attr, AI_
  */
 OPERATE_RET tuya_ai_monitor_broadcast_text(CHAR_T *data, UINT_T len);
 
-OPERATE_RET tuya_ai_monitor_broadcast_audio(CHAR_T *data, UINT_T len);
+/**
+ * @brief broadcast log data to all connected clients
+ * 
+ * @param[in] data log data to broadcast
+ * @param[in] len length of the log data
+ * 
+ * @return OPRT_OK on success. Others on error, please refer to tuya_error_code.h
+ */
+OPERATE_RET tuya_ai_monitor_broadcast_log(CHAR_T *data, UINT_T len);
+
+/**
+ * @brief broadcast audio data to all connected clients
+ * 
+ * @param[in] data_id ID for the audio data
+ * @param[in] stype stream type(Start/Ing/End)
+ * @param[in] data audio data to broadcast
+ * @param[in] len length of the audio data
+ * 
+ * @return OPRT_OK on success. Others on error, please refer to tuya_error_code.h
+ */
+OPERATE_RET tuya_ai_monitor_broadcast_audio(USHORT_T data_id, AI_STREAM_TYPE stype, AI_AUDIO_CODEC_TYPE codec_type, CHAR_T *data, UINT_T len);
+
+OPERATE_RET tuya_ai_monitor_broadcast_audio_mic(AI_STREAM_TYPE stype, CHAR_T *data, UINT_T len);
+
+OPERATE_RET tuya_ai_monitor_broadcast_audio_ref(AI_STREAM_TYPE stype, CHAR_T *data, UINT_T len);
+
+OPERATE_RET tuya_ai_monitor_broadcast_audio_aec(AI_STREAM_TYPE stype, CHAR_T *data, UINT_T len);
 
 /**
  * @brief dump server status information

@@ -101,6 +101,24 @@ OPERATE_RET tal_cellular_get_ipv6(NW_IP_TYPE type, NW_IP_S *ip);
  */
 OPERATE_RET tal_cellular_get_ccid(CHAR_T *ccid);
 
+/**
+ * @brief  get the rssi of the cellular link
+ * 
+ * @param[out]   rssi: rssi value
+ *
+ * @return OPRT_OK on success. Others on error, please refer to tuya_error_code.h
+ */
+OPERATE_RET tal_cellular_get_rssi(CHAR_T *rssi);
+
+/**
+ * @brief  get the voltage of the cellular module
+ * 
+ * @param[out]   volt: voltage value
+ *
+ * @return OPRT_OK on success. Others on error, please refer to tuya_error_code.h
+ */
+OPERATE_RET tal_cellular_get_volt(UINT32_T *volt);
+
 #ifdef __cplusplus
 } // extern "C"
 #endif

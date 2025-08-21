@@ -89,7 +89,7 @@ typedef struct {
     (__cfg)->slice_ms       = AUDIO_RECORDER_SLICE_TIME;                                    \
     (__cfg)->vad_off_ms     = 300;                                                          \
     (__cfg)->vad_active_ms  = 300;                                                          \
-    (__cfg)->vad_silence_ms = 800;                                                          \
+    (__cfg)->vad_silence_ms = 500;                                                          \
     (__cfg)->spk_io         = __spk_io;                                                     \
     (__cfg)->spk_io_level   = __spk_io_level;                                               \
     (__cfg)->output_cb      = __user_cb;                                                    \

@@ -84,6 +84,8 @@ uint8_t tkl_ai_status(void)
 {
     return audio_status;
 }
+
+
 /**
 * @brief ai init
 *
@@ -144,10 +146,10 @@ OPERATE_RET tkl_ai_init(TKL_AUDIO_CONFIG_T *pconfig, INT32_T count)
 
     #if CONFIG_DMIC_DUAL_NC_ALGRITHMS_OPEN
     // dual dmic config
-    aud_voc_setup.aec_cfg.SPthr[0] = 300;  // 350: for dual dmic test
+    aud_voc_setup.aec_cfg.SPthr[0] = 350;  // 350: for dual dmic test
     #else
     // mono mic config
-    aud_voc_setup.aec_cfg.SPthr[0] = 150; 
+    aud_voc_setup.aec_cfg.SPthr[0] = 3500;
     #endif
     // 推荐几组配置，主要是设置vad启动的灵敏度
     /*
@@ -175,7 +177,7 @@ OPERATE_RET tkl_ai_init(TKL_AUDIO_CONFIG_T *pconfig, INT32_T count)
              SPthr[1] = 98;
              SPthr[3] = 2;
              SPthr[4] = 3;
-             break;      
+             break;
     */
     /*对每帧数据有个打分，确认没有语言的话就是0分，确认大概率是语音的话分值就高些(7分左右)； 概率小的话介于0--7分之间；累计分数记作cnt*/
     /*目前spthr[1]默认写的20；跟vad开始触发有关；如果累计值cnt>spthr[1]就激活vad，默认参数最快3帧就能激活vad;
@@ -185,16 +187,17 @@ OPERATE_RET tkl_ai_init(TKL_AUDIO_CONFIG_T *pconfig, INT32_T count)
 
     #if CONFIG_DMIC_DUAL_NC_ALGRITHMS_OPEN
     // dual dmic config
-    aud_voc_setup.aec_cfg.SPthr[1] = 40; 
-    aud_voc_setup.aec_cfg.SPthr[3] = 5;
-    aud_voc_setup.aec_cfg.SPthr[4] = 6;
+    //! 98 / 7 * 20 = 280ms
+    aud_voc_setup.aec_cfg.SPthr[1] = 98;
+    aud_voc_setup.aec_cfg.SPthr[3] = 3;
+    aud_voc_setup.aec_cfg.SPthr[4] = 4;
     #else
     // mono mic config
-    aud_voc_setup.aec_cfg.SPthr[1] = 40;
-    aud_voc_setup.aec_cfg.SPthr[3] = 5;
-    aud_voc_setup.aec_cfg.SPthr[4] = 6;
+    aud_voc_setup.aec_cfg.SPthr[1] = 98;
+    aud_voc_setup.aec_cfg.SPthr[3] = 3;
+    aud_voc_setup.aec_cfg.SPthr[4] = 4;
     #endif
-    /*当没有检测到语音的时候；累加值cnt每帧会减1； spthr[5]是额外衰减的值，比如累计值cnt达到50后静音了； 
+    /*当没有检测到语音的时候；累加值cnt每帧会减1； spthr[5]是额外衰减的值，比如累计值cnt达到50后静音了；
     spthr[5]=1 最快需要25帧vad结束； spthr[5]=0最快需要50帧vad结束*/
     /*当cnt为0的时候认为是静音；spthr[2]是累计分值cnt的上限；默认设置的50；*/
     /*推荐几组配置，主要是设置vad结束判断窗
@@ -229,10 +232,12 @@ OPERATE_RET tkl_ai_init(TKL_AUDIO_CONFIG_T *pconfig, INT32_T count)
     case 8:  //stop slow
         SPthr[2] = 150;
         SPthr[5] = 0;
-        break;    
+        break;
     */
-    aud_voc_setup.aec_cfg.SPthr[2] = 50;
-    aud_voc_setup.aec_cfg.SPthr[5] = 9; /*0-16*/
+
+    //! 150 / (5 + 1) * 20ms = 500ms
+    aud_voc_setup.aec_cfg.SPthr[2] = 150;
+    aud_voc_setup.aec_cfg.SPthr[5] = 5; /*0-16*/
 
     /*暂时无实际作用，只是为了检测到有短暂静音时候有个silence打印*/
     aud_voc_setup.aec_cfg.SPthr[6] = 320;
@@ -404,9 +409,18 @@ OPERATE_RET tkl_ai_set_vol(INT32_T card, TKL_AI_CHN_E chn, INT32_T vol)
         return OPRT_RESOURCE_NOT_READY;
     }
 
-    uint32_t volume = 0;
-    volume =(uint32_t)(vol * 0x3F / 100);
-    return bk_aud_intf_set_mic_gain(volume);
+    if (vol == 0) {
+        // 如果音量为0，关闭PA，不输出信号到喇叭
+        if (board_spk_gpio_polarity == 0)
+            tkl_gpio_write(board_spk_gpio, 1);
+        else
+            tkl_gpio_write(board_spk_gpio, 0);
+        return 0;
+    } else {
+        uint32_t volume = 0;
+        volume =(uint32_t)(vol * 0x3F / 100);
+        return bk_aud_intf_set_mic_gain(volume);
+    }
 }
 
 
@@ -663,6 +677,9 @@ OPERATE_RET tkl_ao_put_frame(INT32_T card, TKL_AO_CHN_E chn, VOID *handle, TKL_A
     if (!s_audio_init.spk_init || !s_audio_init.spk_start) {
         return OPRT_RESOURCE_NOT_READY;
     }
+    if (aud_intf_spk_setup.spk_gain == 0) {
+        return OPRT_OK;
+    }
     int spk_ringbuf_size = aud_intf_spk_setup.frame_size * DRIVER_SPEAK_FIFO_FRAME_NUM;
     int offset = 0; // 偏移量
     int remaining_size = pframe->used_size; // 剩余数据大小
@@ -818,15 +835,15 @@ OPERATE_RET tkl_ai_detect_get_result(INT32_T card, TKL_MEDIA_DETECT_TYPE_E type,
 
 /**
  * @brief test audio
- * 
- * @param cb 
- * @param args 
- * @return OPERATE_RET 
+ *
+ * @param cb
+ * @param args
+ * @return OPERATE_RET
  */
 
 STATIC TKL_AUDIO_IPC_EVENT_CB tuya_ipc_audio_cb;
 STATIC VOID *tuya_ipc_audio_args;
-OPERATE_RET tkl_audio_test_init(TKL_AUDIO_IPC_EVENT_CB cb, void *args) 
+OPERATE_RET tkl_audio_test_init(TKL_AUDIO_IPC_EVENT_CB cb, void *args)
 {
     tuya_ipc_audio_cb     = cb;
     tuya_ipc_audio_args   = args;
@@ -840,4 +857,97 @@ OPERATE_RET tkl_audio_ipc_func_cb(TKL_IPC_HANDLE handle, UINT8_T *buf, UINT32_T 
         tuya_ipc_audio_cb(buf, buf_len, tuya_ipc_audio_args);
     }
     return OPRT_OK;
+}
+
+OPERATE_RET tkl_ai_alg_para_set(TKL_AUDIO_ALG_TYPE type, VOID *para)
+{
+    bk_err_t ret = OPRT_NOT_SUPPORTED;
+    switch (type) {
+    case TKL_AUDIO_ALG_AEC_INIT_FLAG:
+        ret = bk_aud_intf_set_aec_para(AUD_INTF_VOC_AEC_INIT_FLAG, *(uint32_t *)para);
+        break;
+    case TKL_AUDIO_ALG_AEC_EC_DEPTH:
+        ret = bk_aud_intf_set_aec_para(AUD_INTF_VOC_AEC_EC_DEPTH, *(uint32_t *)para);
+        break;
+    case TKL_AUDIO_ALG_AEC_MIC_DELAY:
+        ret = bk_aud_intf_set_aec_para(AUD_INTF_VOC_AEC_MIC_DELAY, *(uint32_t *)para);
+        break;
+    case TKL_AUDIO_ALG_AEC_REF_SCALE:
+        ret = bk_aud_intf_set_aec_para(AUD_INTF_VOC_AEC_REF_SCALE, *(uint32_t *)para);
+        break;
+    case TKL_AUDIO_ALG_AEC_VOICE_VOL:
+        ret = bk_aud_intf_set_aec_para(AUD_INTF_VOC_AEC_VOICE_VOL, *(uint32_t *)para);
+        break;
+    case TKL_AUDIO_ALG_AEC_TXRX_THR:
+        ret = bk_aud_intf_set_aec_para(AUD_INTF_VOC_AEC_TXRX_THR, *(uint32_t *)para);
+        break;
+    case TKL_AUDIO_ALG_AEC_TXRX_FLR:
+        ret = bk_aud_intf_set_aec_para(AUD_INTF_VOC_AEC_TXRX_FLR, *(uint32_t *)para);
+        break;
+    case TKL_AUDIO_ALG_AEC_NS_LEVEL:
+        ret = bk_aud_intf_set_aec_para(AUD_INTF_VOC_AEC_NS_LEVEL, *(uint32_t *)para);
+        break;
+    case TKL_AUDIO_ALG_AEC_NS_PARA:
+        ret = bk_aud_intf_set_aec_para(AUD_INTF_VOC_AEC_NS_PARA, *(uint32_t *)para);
+        break;
+    case TKL_AUDIO_ALG_AEC_DRC:
+        ret = bk_aud_intf_set_aec_para(AUD_INTF_VOC_AEC_DRC, *(uint32_t *)para);
+        break;
+    case TKL_AUDIO_ALG_VAD_SPTHR:
+        ret = bk_aud_intf_set_aec_para(AUD_INTF_VOC_VAD_SPTHR, *(uint32_t *)para);
+        break;
+    default:
+        ret = OPRT_NOT_SUPPORTED;
+        break;
+    }
+    return ret;
+}
+
+OPERATE_RET tkl_ai_alg_para_get(TKL_AUDIO_ALG_TYPE type, VOID *para)
+{
+    bk_err_t ret = OPRT_NOT_SUPPORTED;
+    switch (type) {
+    case TKL_AUDIO_ALG_AEC_INIT_FLAG:
+        ret = bk_aud_intf_get_aec_para(AUD_INTF_VOC_AEC_INIT_FLAG, (uint32_t *)para);
+        break;
+    case TKL_AUDIO_ALG_AEC_EC_DEPTH:
+        ret = bk_aud_intf_get_aec_para(AUD_INTF_VOC_AEC_EC_DEPTH, (uint32_t *)para);
+        break;
+    case TKL_AUDIO_ALG_AEC_MIC_DELAY:
+        ret = bk_aud_intf_get_aec_para(AUD_INTF_VOC_AEC_MIC_DELAY, (uint32_t *)para);
+        break;
+    case TKL_AUDIO_ALG_AEC_REF_SCALE:
+        ret = bk_aud_intf_get_aec_para(AUD_INTF_VOC_AEC_REF_SCALE, (uint32_t *)para);
+        break;
+    case TKL_AUDIO_ALG_AEC_VOICE_VOL:
+        ret = bk_aud_intf_get_aec_para(AUD_INTF_VOC_AEC_VOICE_VOL, (uint32_t *)para);
+        break;
+    case TKL_AUDIO_ALG_AEC_TXRX_THR:
+        ret = bk_aud_intf_get_aec_para(AUD_INTF_VOC_AEC_TXRX_THR, (uint32_t *)para);
+        break;
+    case TKL_AUDIO_ALG_AEC_TXRX_FLR:
+        ret = bk_aud_intf_get_aec_para(AUD_INTF_VOC_AEC_TXRX_FLR, (uint32_t *)para);
+        break;
+    case TKL_AUDIO_ALG_AEC_NS_LEVEL:
+        ret = bk_aud_intf_get_aec_para(AUD_INTF_VOC_AEC_NS_LEVEL, (uint32_t *)para);
+        break;
+    case TKL_AUDIO_ALG_AEC_NS_PARA:
+        ret = bk_aud_intf_get_aec_para(AUD_INTF_VOC_AEC_NS_PARA, (uint32_t *)para);
+        break;
+    case TKL_AUDIO_ALG_AEC_DRC:
+        ret = bk_aud_intf_get_aec_para(AUD_INTF_VOC_AEC_DRC, (uint32_t *)para);
+        break;
+    case TKL_AUDIO_ALG_VAD_SPTHR:
+        ret = bk_aud_intf_get_aec_para(AUD_INTF_VOC_VAD_SPTHR, (uint32_t *)para);
+        break;
+    default:
+        ret = OPRT_NOT_SUPPORTED;
+        break;
+    }
+    return ret;
+}
+
+OPERATE_RET tkl_ai_alg_para_dump(VOID)
+{
+    return bk_aud_intf_dump_aec_para();
 }

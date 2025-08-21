@@ -127,6 +127,19 @@ enum
 	IPC_ERASE_ACK,
 };
 
+enum
+{
+	IPC_FLASH_OP_COMPLETE = 0,
+	IPC_FLASH_OP_REQ,
+	IPC_FLASH_OP_ACK,
+};
+
+enum
+{
+	IPC_FLASH_OP_START = 0,
+	IPC_FLASH_OP_END,
+};
+
 #if CONFIG_SYS_CPU0
 #include <driver/aon_rtc.h>
 
@@ -185,6 +198,36 @@ static bk_err_t send_flash_op_finish(void)			//CPU0 notify CPU1 after flash oper
 #if CONFIG_SYS_CPU1
 
 extern void lcd_hal_rgb_int_enable(bool is_sof_en, bool is_eof_en);
+
+#if 1
+static void cpu1_pause_handle(mb_chnl_cmd_t *cmd_buf)
+{
+	if(cmd_buf->param1 != IPC_FLASH_OP_REQ)
+	{
+		return;
+	}
+
+	if(cmd_buf->hdr.cmd == IPC_FLASH_OP_START)
+	{
+		// disable the LCD dev interrupt.
+#if CONFIG_LCD
+	        lcd_hal_rgb_int_enable(0, 0);
+#endif
+	}
+	else if(cmd_buf->hdr.cmd == IPC_FLASH_OP_END)
+	{
+		// enable the LCD dev interrupt.
+#if CONFIG_LCD
+	        lcd_hal_rgb_int_enable(0, 1);
+#endif
+	}
+
+	cmd_buf->param1 = IPC_FLASH_OP_ACK;
+
+	return;
+
+}
+#else
 __attribute__((section(".iram"))) static bk_err_t cpu1_pause_handle(mb_chnl_cmd_t *cmd_buf)
 {
 	volatile uint32_t * stat_addr = (volatile uint32_t *)cmd_buf->param1;
@@ -215,6 +258,9 @@ __attribute__((section(".iram"))) static bk_err_t cpu1_pause_handle(mb_chnl_cmd_
 
 	return BK_OK;
 }
+
+#endif
+
 #endif
 
 __attribute__((section(".iram"))) static void mb_flash_ipc_rx_isr(void *chn_param, mb_chnl_cmd_t *cmd_buf)
@@ -232,7 +278,7 @@ static bk_err_t mb_flash_ipc_init(void)
 {
 	if(flash_mb_init)
 		return BK_OK;
-	
+
 	bk_err_t ret_code = mb_chnl_open(MB_CHNL_FLASH, NULL);
 
 	if(ret_code != BK_OK)
@@ -297,10 +343,10 @@ bk_err_t bk_flash_driver_init(void)
 		#if LOCAL_TRACE
 		BK_LOGE(TAG, "flash-drv-client create socket failed\r\n");
 		#endif
-		
+
 		goto init_fail_exit;
 	}
-	
+
 	ret = mb_ipc_connect(flash_socket_handle, IPC_GET_ID_CPU(FLASH_SERVER), IPC_GET_ID_PORT(FLASH_SERVER), 500);
 
 	if(ret != 0)
@@ -308,14 +354,14 @@ bk_err_t bk_flash_driver_init(void)
 		#if LOCAL_TRACE
 		BK_LOGE(TAG, "flash-drv-client connect failed %d\r\n", ret);
 		#endif
-		
+
 		goto init_fail_exit;
 	}
 
 	s_flash_client_init = true;
-	
+
 	return BK_OK;
-	
+
 init_fail_exit:
 
 	if(flash_socket_handle != 0)
@@ -323,7 +369,7 @@ init_fail_exit:
 		mb_ipc_close(flash_socket_handle, FLASH_OPERATE_TIMEOUT);
 		flash_socket_handle = 0;
 	}
-	
+
 	rtos_deinit_mutex(&flash_mutex);
 	flash_mutex = NULL;
 
@@ -334,13 +380,13 @@ bk_err_t bk_flash_driver_deinit(void)
 {
 	if(!s_flash_client_init)
 		return BK_OK;
-	
+
 	if(flash_socket_handle != 0)
 	{
 		mb_ipc_close(flash_socket_handle, FLASH_OPERATE_TIMEOUT);
 		flash_socket_handle = 0;
 	}
-	
+
 	rtos_deinit_mutex(&flash_mutex);
 	flash_mutex = NULL;
 
@@ -353,7 +399,7 @@ bk_err_t bk_flash_erase_sector(uint32_t address)
 {
 	int  ret_val = BK_FAIL;
 	int  line_num;
-	
+
 	if(bk_flash_driver_init() != BK_OK)
 		return BK_FAIL;
 
@@ -365,7 +411,7 @@ bk_err_t bk_flash_erase_sector(uint32_t address)
 
 	rtos_lock_mutex(&flash_mutex);
 
-	int ret = mb_ipc_send(flash_socket_handle, FLASH_CMD_ERASE_SECTOR, 
+	int ret = mb_ipc_send(flash_socket_handle, FLASH_CMD_ERASE_SECTOR,
 		(u8 *)&cmd_buff, sizeof(cmd_buff), FLASH_OPERATE_TIMEOUT);
 
 	if(ret != 0)
@@ -375,10 +421,10 @@ bk_err_t bk_flash_erase_sector(uint32_t address)
 	}
 
 	u8   user_cmd = INVALID_USER_CMD_ID;
-	
+
 	memset(&cmd_buff, 0, sizeof(cmd_buff));
 
-	ret = mb_ipc_recv(flash_socket_handle, &user_cmd, (u8 *)&cmd_buff, 
+	ret = mb_ipc_recv(flash_socket_handle, &user_cmd, (u8 *)&cmd_buff,
 		sizeof(cmd_buff), FLASH_OPERATE_TIMEOUT);
 
 	if(ret != sizeof(cmd_buff))
@@ -430,7 +476,7 @@ static bk_err_t flash_read_bytes(uint32_t address, uint8_t *user_buf, uint32_t s
 {
 	int  ret_val = BK_FAIL;
 	int  line_num;
-	
+
 	if(size > 0xFFFF)
 		return BK_FAIL;
 
@@ -443,7 +489,7 @@ static bk_err_t flash_read_bytes(uint32_t address, uint8_t *user_buf, uint32_t s
 
 	rtos_lock_mutex(&flash_mutex);
 
-	int ret = mb_ipc_send(flash_socket_handle, FLASH_CMD_READ, 
+	int ret = mb_ipc_send(flash_socket_handle, FLASH_CMD_READ,
 			(u8 *)&cmd_buff, sizeof(cmd_buff), FLASH_OPERATE_TIMEOUT);
 
 	if(ret != 0)
@@ -453,10 +499,10 @@ static bk_err_t flash_read_bytes(uint32_t address, uint8_t *user_buf, uint32_t s
 	}
 
 	u8   user_cmd = INVALID_USER_CMD_ID;
-	
+
 	memset(&cmd_buff, 0, sizeof(cmd_buff));
 
-	ret = mb_ipc_recv(flash_socket_handle, &user_cmd, (u8 *)&cmd_buff, 
+	ret = mb_ipc_recv(flash_socket_handle, &user_cmd, (u8 *)&cmd_buff,
 			sizeof(cmd_buff), FLASH_OPERATE_TIMEOUT);
 
 	if(ret != sizeof(cmd_buff))
@@ -503,7 +549,7 @@ static bk_err_t flash_read_bytes(uint32_t address, uint8_t *user_buf, uint32_t s
 		goto read_exit;
 	}
 
-	ret = mb_ipc_send(flash_socket_handle, FLASH_CMD_READ_DONE, 
+	ret = mb_ipc_send(flash_socket_handle, FLASH_CMD_READ_DONE,
 			(u8 *)&cmd_buff, sizeof(cmd_buff), FLASH_OPERATE_TIMEOUT);
 
 	if(ret != 0)
@@ -516,7 +562,7 @@ static bk_err_t flash_read_bytes(uint32_t address, uint8_t *user_buf, uint32_t s
 
 	// memset(&cmd_buff, 0, sizeof(cmd_buff));
 
-	ret = mb_ipc_recv(flash_socket_handle, &user_cmd, (u8 *)&cmd_buff, 
+	ret = mb_ipc_recv(flash_socket_handle, &user_cmd, (u8 *)&cmd_buff,
 			sizeof(cmd_buff), FLASH_OPERATE_TIMEOUT);  // it is just a handshake. every send cmd to server must have a recv.
 
 #if LOCAL_TRACE
@@ -542,7 +588,7 @@ bk_err_t bk_flash_read_bytes(uint32_t address, uint8_t *user_buf, uint32_t size)
 {
 	int  ret_val = BK_OK;
 	u32  rd_len = 0;
-	
+
 	if(bk_flash_driver_init() != BK_OK)
 		return BK_FAIL;
 
@@ -566,7 +612,7 @@ bk_err_t flash_write_bytes(uint32_t address, const uint8_t *user_buf, uint32_t s
 {
 	int  ret_val = BK_FAIL;
 	int  line_num;
-	
+
 	if(size > 0xFFFF)
 		return BK_FAIL;
 
@@ -581,7 +627,7 @@ bk_err_t flash_write_bytes(uint32_t address, const uint8_t *user_buf, uint32_t s
 
 	rtos_lock_mutex(&flash_mutex);
 
-	int ret = mb_ipc_send(flash_socket_handle, FLASH_CMD_WRITE, 
+	int ret = mb_ipc_send(flash_socket_handle, FLASH_CMD_WRITE,
 		(u8 *)&cmd_buff, sizeof(cmd_buff), FLASH_OPERATE_TIMEOUT + size / 200);  // flash write speed: write done 200 bytes in 1ms.
 
 	if(ret != 0)
@@ -591,10 +637,10 @@ bk_err_t flash_write_bytes(uint32_t address, const uint8_t *user_buf, uint32_t s
 	}
 
 	u8   user_cmd = INVALID_USER_CMD_ID;
-	
+
 	memset(&cmd_buff, 0, sizeof(cmd_buff));
 
-	ret = mb_ipc_recv(flash_socket_handle, &user_cmd, (u8 *)&cmd_buff, 
+	ret = mb_ipc_recv(flash_socket_handle, &user_cmd, (u8 *)&cmd_buff,
 		sizeof(cmd_buff), FLASH_OPERATE_TIMEOUT);
 
 	if(ret != sizeof(cmd_buff))
@@ -646,7 +692,7 @@ bk_err_t bk_flash_write_bytes(uint32_t address, const uint8_t *user_buf, uint32_
 {
 	int  ret_val = BK_OK;
 	u32  wr_len = 0;
-	
+
 	if(bk_flash_driver_init() != BK_OK)
 		return BK_FAIL;
 

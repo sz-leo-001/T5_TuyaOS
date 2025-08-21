@@ -18,6 +18,16 @@ set (blacklist_elem
     libscale[^.]*\.a
 )
 
+# Modified by TUYA Start
+# 如果定义了CONFIG_USE_PRIVATE_HELIX，添加libhelix到黑名单
+if(CONFIG_USE_PRIVATE_HELIX)
+    list(APPEND blacklist_elem "libhelix.a")
+    message(AUTHOR_WARNING "11111111111111111111111111111111111111")
+else()
+    message(AUTHOR_WARNING "00000000000000000000000000000000000000")
+endif()
+# Modified by TUYA End
+
 list (JOIN blacklist_elem | blacklist_elem_regax)
 
 list(FILTER libs EXCLUDE REGEX "^.*(${blacklist_elem_regax})$")

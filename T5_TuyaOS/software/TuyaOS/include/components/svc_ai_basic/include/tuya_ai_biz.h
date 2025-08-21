@@ -251,6 +251,12 @@ INT_T tuya_ai_biz_get_recv_id(VOID);
 OPERATE_RET tuya_ai_biz_init(VOID);
 
 /**
+ * @brief deinit ai biz
+ *
+ */
+VOID tuya_ai_biz_deinit(VOID);
+
+/**
  * @brief get session cfg
  *
  * @param[in] id session id

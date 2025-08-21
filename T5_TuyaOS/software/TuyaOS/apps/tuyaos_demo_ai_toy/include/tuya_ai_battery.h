@@ -19,9 +19,6 @@ extern "C" {
 /***********************************************************
 ***********************typedef define***********************
 ***********************************************************/
-#define TUYA_AI_TOY_CHARGE  TUYA_GPIO_NUM_21
-#define TUYA_POWER_ADC      TUYA_GPIO_NUM_24 //TUYA_GPIO_NUM_22
-#define TUYA_POWER_ADC_CH   2               //5
 
 // 电池电量获取方式，ADC 或者 IIC
 typedef enum {

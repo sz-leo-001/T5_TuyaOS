@@ -52,7 +52,7 @@ def set_iotosconfig(make_yaml, osconfig, platform):
             locater = d['locater']
             config_path = os.path.join(locater, name, 'IoTOSconfig')
             if os.path.exists(config_path):
-                sdk_context += ('    rsource '+'../'+config_path+'\n')
+                sdk_context += f'    rsource "../{config_path}"\n'
     if sdk_context:
         sdk_context = SDK_CONTEXT_PREFIX + sdk_context + SUFFIX
 
@@ -60,7 +60,7 @@ def set_iotosconfig(make_yaml, osconfig, platform):
     if platform:
         config_path = "vendor/" + platform + "/tuyaos/IoTOSconfig"
         if os.path.exists(config_path):
-            platform_context += ('    rsource '+'../'+config_path+'\n')
+            platform_context += f'    rsource "../{config_path}"\n'
 
     context = 'mainmenu "Tuya IoT SDK Configuration"\n'
     context += sdk_context

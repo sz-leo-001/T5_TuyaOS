@@ -828,7 +828,7 @@ void cli_aud_intf_get_aec_param_cmd(char *pcWriteBuffer, int xWriteBufferLen, in
 		return;
 	}
 
-	ret = bk_aud_intf_get_aec_para();
+	ret = bk_aud_intf_dump_aec_para();
 	if (ret != BK_OK)
 		os_printf("test fail \r\n");
 

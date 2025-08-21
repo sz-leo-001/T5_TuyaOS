@@ -38,7 +38,7 @@ deactivate () {
 # unset irrelevant variables
 deactivate nondestructive
 
-VIRTUAL_ENV=/home/ln/pj/T5_TuyaOS-3.12.14/software/TuyaOS/vendor/T5/t5_os/projects/tuya_app/tuya_build_env
+VIRTUAL_ENV=/home/leo/pj/T5_TuyaOS-3.12.16/software/TuyaOS/vendor/T5/t5_os/projects/tuya_app/tuya_build_env
 export VIRTUAL_ENV
 
 _OLD_VIRTUAL_PATH="$PATH"

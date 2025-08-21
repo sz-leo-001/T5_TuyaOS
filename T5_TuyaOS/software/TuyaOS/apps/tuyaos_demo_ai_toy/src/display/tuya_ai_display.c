@@ -61,7 +61,7 @@ void tuya_ui_init(void)
     tuya_wechat_init();
 #elif  defined(T5AI_BOARD_EYES) && T5AI_BOARD_EYES == 1
     tuya_eyes_init();
-#elif defined(T5AI_BOARD_EVB) && T5AI_BOARD_EVB == 1
+#elif (defined(T5AI_BOARD_EVB) && T5AI_BOARD_EVB == 1) || (defined(T5AI_BOARD_EVB_PRO) && T5AI_BOARD_EVB_PRO == 1)
     tuya_xiaozhi_init();
 #elif defined(T5AI_BOARD_ROBOT) && T5AI_BOARD_ROBOT == 1
     tuya_robot_init();
@@ -74,7 +74,7 @@ void tuya_ui_app(TY_DISPLAY_MSG_T *msg)
     tuya_wechat_app(msg);
 #elif  defined(T5AI_BOARD_EYES) && T5AI_BOARD_EYES == 1
     tuya_eyes_app(msg);
-#elif defined(T5AI_BOARD_EVB) && T5AI_BOARD_EVB == 1
+#elif (defined(T5AI_BOARD_EVB) && T5AI_BOARD_EVB == 1) || (defined(T5AI_BOARD_EVB_PRO) && T5AI_BOARD_EVB_PRO == 1)
     tuya_xiaozhi_app(msg);
 #elif defined(T5AI_BOARD_ROBOT) && T5AI_BOARD_ROBOT == 1
     tuya_robot_app(msg);
@@ -157,23 +157,42 @@ void tuya_board_lcd_init(TKL_DISP_INFO_S *lcd)
     lcd->ll_ctrl.tp.tp_i2c_sda      = TUYA_GPIO_NUM_MAX;
     lcd->ll_ctrl.tp.tp_rst          = TUYA_GPIO_NUM_MAX;
     lcd->ll_ctrl.tp.tp_intr         = TUYA_GPIO_NUM_MAX;
-#elif defined(T5AI_BOARD_ROBOT) && T5AI_BOARD_ROBOT == 1
 
-    // P23_QSPI0_CS
-    // P22_QSPI0_SCK
-    // P24_QSPI0_DI
-    // P6_LCM0_RST
+#elif defined(T5AI_BOARD_EVB_PRO) && T5AI_BOARD_EVB_PRO == 1
 
-    lcd->ll_ctrl.power_ctrl_pin     = TUYA_GPIO_NUM_MAX;     // no lcd ldo
+    lcd->ll_ctrl.power_ctrl_pin     = TUYA_GPIO_NUM_17;
+    lcd->ll_ctrl.power_active_level = TUYA_GPIO_LEVEL_HIGH;
 
-    lcd->ll_ctrl.bl.io              = TUYA_GPIO_NUM_25;
+    lcd->ll_ctrl.bl.io              = TUYA_GPIO_NUM_19;
     lcd->ll_ctrl.bl.mode            = TKL_DISP_BL_GPIO;
     lcd->ll_ctrl.bl.active_level    = TUYA_GPIO_LEVEL_HIGH;
 
-    lcd->ll_ctrl.dc_pin             = TUYA_GPIO_NUM_7;
+    lcd->ll_ctrl.dc_pin             = TUYA_GPIO_NUM_47;
     lcd->ll_ctrl.dc_cmd_level       = TUYA_GPIO_LEVEL_LOW;
 
-    lcd->ll_ctrl.rst_pin            = TUYA_GPIO_NUM_6;
+    lcd->ll_ctrl.rst_pin            = TUYA_GPIO_NUM_18;
+    lcd->ll_ctrl.rst_active_level   = TUYA_GPIO_LEVEL_LOW;
+
+    lcd->ll_ctrl.spi_using_qspi     = FALSE;
+
+    lcd->ll_ctrl.tp.tp_i2c_clk      = TUYA_GPIO_NUM_MAX;
+    lcd->ll_ctrl.tp.tp_i2c_sda      = TUYA_GPIO_NUM_MAX;
+    lcd->ll_ctrl.tp.tp_rst          = TUYA_GPIO_NUM_MAX;
+    lcd->ll_ctrl.tp.tp_intr         = TUYA_GPIO_NUM_MAX;
+
+#elif defined(T5AI_BOARD_ROBOT) && T5AI_BOARD_ROBOT == 1
+
+    lcd->ll_ctrl.power_ctrl_pin     = TUYA_GPIO_NUM_19;
+    lcd->ll_ctrl.power_active_level = TUYA_GPIO_LEVEL_HIGH;
+
+    lcd->ll_ctrl.bl.io              = TUYA_GPIO_NUM_14;
+    lcd->ll_ctrl.bl.mode            = TKL_DISP_BL_GPIO;
+    lcd->ll_ctrl.bl.active_level    = TUYA_GPIO_LEVEL_HIGH;
+
+    lcd->ll_ctrl.dc_pin             = TUYA_GPIO_NUM_47;
+    lcd->ll_ctrl.dc_cmd_level       = TUYA_GPIO_LEVEL_LOW;
+
+    lcd->ll_ctrl.rst_pin            = TUYA_GPIO_NUM_16;
     lcd->ll_ctrl.rst_active_level   = TUYA_GPIO_LEVEL_LOW;
 
     lcd->ll_ctrl.tp.tp_i2c_clk      = TUYA_GPIO_NUM_MAX;
@@ -181,7 +200,7 @@ void tuya_board_lcd_init(TKL_DISP_INFO_S *lcd)
     lcd->ll_ctrl.tp.tp_rst          = TUYA_GPIO_NUM_MAX;
     lcd->ll_ctrl.tp.tp_intr         = TUYA_GPIO_NUM_MAX;
 
-    lcd->ll_ctrl.spi_using_qspi     = TRUE;
+    lcd->ll_ctrl.spi_using_qspi     = FALSE;
 
 #endif
 }
@@ -214,7 +233,7 @@ STATIC VOID_T __cpu1_recv_cb(UCHAR_T *buf, UINT_T len, VOID_T *args)
     } else {
         rt = tkl_queue_post(disp_msg_queue, &disp_msg, 0);
         if (rt != OPRT_OK) {
-            bk_printf("tkl_queue_post failed %d\n", rt);
+            bk_printf("%s, tkl_queue_post failed %d\n", __FUNCTION__, rt);
         }
     }
 }
@@ -254,7 +273,7 @@ VOID_T tuya_gui_main(VOID_T)
 
     bk_printf("-------[%s %d] \r\n", __func__, __LINE__);
 
-    tkl_queue_create_init(&disp_msg_queue, sizeof(TY_DISPLAY_MSG_T), 24);
+    tkl_queue_create_init(&disp_msg_queue, sizeof(TY_DISPLAY_MSG_T), 50);
 
     //! 启动成功事件
     // struct ipc_msg_s send_msg;

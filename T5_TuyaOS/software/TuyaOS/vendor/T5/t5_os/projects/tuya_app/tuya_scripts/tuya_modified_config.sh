@@ -20,14 +20,13 @@ config_file=$1
 config_path=$2
 config_type=$3
 
-config_list=("CONFIG_LV_COLOR_16_SWAP" "CONFIG_LCD_SPI_DISPLAY")
+config_list=("CONFIG_LV_COLOR_16_SWAP" "CONFIG_LCD_SPI_DISPLAY" "CONFIG_SPI0_REMAP_PIN" "CONFIG_AUDIO_DMIC" "CONFIG_DMIC_DUAL_NC_ALGRITHMS_OPEN")
 conf0_file=${config_path}/bk7258/config
 conf1_file=${config_path}/bk7258_cp1/config
 conf2_file=${config_path}/bk7258_cp2/config
 
 for i in "${config_list[@]}"; do
     # 1, match user config file, and get value
-
     if [ "${config_type}" -eq 1 ]; then
         user_value=$(grep $i ${config_file} | awk -F'=' '{print $2}')
     else

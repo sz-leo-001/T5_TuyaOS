@@ -112,15 +112,21 @@ void bk_modem_dte_handle_modem_check(void)
             break;
         }
 
-        if (!bk_modem_dce_check_signal())
+        if (!bk_modem_dce_get_cbc())
         {
             temp_flag = 4;
+            //break;
+        }
+
+        if (!bk_modem_dce_check_signal())
+        {
+            temp_flag = 5;
             break;
         }
         
         if (!bk_modem_dce_check_register())
         {
-            temp_flag = 5;
+            temp_flag = 6;
             break;
         }
         sim_check_cnt = 0;
@@ -138,7 +144,7 @@ void bk_modem_dte_handle_modem_check(void)
     {
         if (!bk_modem_dce_enter_flight_mode())
         {
-            temp_flag = 6;
+            temp_flag = 7;
             goto retry;
         }
         else
@@ -148,7 +154,7 @@ void bk_modem_dte_handle_modem_check(void)
 
         if (!bk_modem_dce_exit_flight_mode())
         {
-            temp_flag = 7;
+            temp_flag = 8;
             goto retry;
         }
 

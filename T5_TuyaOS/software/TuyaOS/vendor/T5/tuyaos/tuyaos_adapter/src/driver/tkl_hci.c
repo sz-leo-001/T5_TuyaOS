@@ -1,4 +1,5 @@
 #include "tkl_hci.h"
+#include "tkl_system.h"
 #include <stdbool.h>
 
 #include "components/bluetooth/bk_ble_types.h"
@@ -44,6 +45,7 @@ OPERATE_RET tkl_hci_reset(VOID)
 #endif
 
     bk_bluetooth_deinit();
+    tkl_system_sleep(100);
     bk_bluetooth_init();
 
     return OPRT_OK;

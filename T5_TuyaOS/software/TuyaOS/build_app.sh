@@ -30,8 +30,8 @@ fi
 cd `dirname $0`
 
 TARGET_PLATFORM=T5
-TARGET_PLATFORM_REPO=https://images.tuyacn.com/smart/embed/pruduct/T5_0.0.47.zip
-TARGET_PLATFORM_VERSION=0.0.47
+TARGET_PLATFORM_REPO=https://images.tuyacn.com/smart/embed/pruduct/T5_0.0.50.zip
+TARGET_PLATFORM_VERSION=0.0.50
 ROOT_DIR=$(pwd)
 
 # 下载编译环境

@@ -9,6 +9,8 @@
 #include "tuya_ringbuf.h"
 
 
+#define ENABLE_VIDEO_ONE_FRAME           1
+
 typedef enum {
     AI_PROC_AUDIO    = 1 << 8,
     AI_PROC_VIDEO    = 1 << 9,

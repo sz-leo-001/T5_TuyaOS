@@ -16,6 +16,8 @@ CONST TKL_CELLULAR_DESC_T c_cellular_desc = {
     .get_ip             = tkl_cellular_get_ip,
     .get_ipv6           = tkl_cellular_get_ipv6,
     .get_ccid           = tkl_cellular_get_ccid,
+    .get_rssi           = tkl_cellular_get_rssi,
+    .get_volt           = tkl_cellular_get_volt,
 };
 
 /**

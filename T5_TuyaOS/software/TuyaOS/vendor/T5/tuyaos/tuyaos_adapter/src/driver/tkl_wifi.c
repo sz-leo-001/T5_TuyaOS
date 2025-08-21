@@ -132,7 +132,7 @@ void static __fast_connect_ap_info_dump(char *tag, struct wlan_fast_connect_info
 
 }
 
-static __notify_wifi_event(WF_EVENT_E event, VOID_T *arg)
+static void __notify_wifi_event(WF_EVENT_E event, VOID_T *arg)
 {
     if (wifi_event_cb == NULL) {
         return;
@@ -273,6 +273,8 @@ static OPERATE_RET tkl_wifi_all_ap_scan(AP_IF_S **ap_ary, unsigned int *num)
     if(0 == scan_cnt) {
         goto SCAN_ERR;
     }
+
+    bk_printf("scan count: %d\r\n", scan_cnt);
 
     array = ( AP_IF_S *)tkl_system_malloc(SIZEOF(AP_IF_S) * scan_cnt);
     if(NULL == array){
@@ -762,6 +764,14 @@ static OPERATE_RET _wf_wk_mode_exit(WF_WK_MD_E last_mode, WF_WK_MD_E curr_mode)
     switch(last_mode) {
         case WWM_POWERDOWN :
             if(curr_mode == WWM_POWERDOWN) {
+                bk_printf("power down\r\n");
+                // 普通低功耗模式处理,功耗小于15ma
+                tkl_wifi_set_lp_mode(1, 1);
+                tkl_system_sleep(100);
+                bk_pm_module_vote_cpu_freq(PM_DEV_ID_DECODER, PM_CPU_FRQ_DEFAULT);
+                // cpu无需进入低功耗，否则串口接口可能会有异常，此时功耗已经满足15ma的需求
+                // tkl_cpu_sleep_mode_set(1, 0);
+
                 if(tkl_get_lp_flag()) {
                     _bk_rtc_wakeup_register(1000);  //由于默认设置cpu是处于sleep模式， 当资源释放后进入idle线程，cpu就会进入睡眠。需要先设置rtc唤醒，否则再不能唤醒cpu，导致程序异常
                     if(!ble_init_flag) {  //当 tuyaos 没有初始化使用蓝牙时候，进低功耗前需要先把 ble ctrl 资源释放掉
@@ -1327,7 +1337,9 @@ OPERATE_RET tkl_wifi_station_get_conn_ap_rssi(SCHAR_T *rssi)
     for (i = 0; i < 5; i++) {
         memset(&link_status, 0x00, sizeof(link_status));
         ret = bk_wifi_sta_get_link_status(&link_status);
-        if (OPRT_OK == ret) {
+        if ((OPRT_OK == ret) &&
+           ((WIFI_LINKSTATE_STA_GOT_IP == link_status.state) ||
+            (WIFI_LINKSTATE_STA_CONNECTED == link_status.state))) {
             tmp_rssi = link_status.rssi;
             if (tmp_rssi > max_rssi) {
                 max_rssi = tmp_rssi;
@@ -1336,17 +1348,22 @@ OPERATE_RET tkl_wifi_station_get_conn_ap_rssi(SCHAR_T *rssi)
                 min_rssi = tmp_rssi;
             }
             //bk_printf("get rssi: %d\r\n", tmp_rssi);
+            sum_rssi += tmp_rssi;
         } else {
             //bk_printf("get rssi error\r\n");
             error_cnt++;
         }
-        sum_rssi += tmp_rssi;
+
+        bk_printf("error_cnt %d, ret %d, tmp_rssi %d, link_status->state %d\r\n",
+                error_cnt, ret, tmp_rssi, link_status.state);
         tkl_system_sleep(10);
     }
-    if (error_cnt > 2) {
+
+    if (error_cnt) {
+        *rssi = 0;
         ret = OPRT_COM_ERROR;
     } else {
-        *rssi = (sum_rssi - min_rssi - max_rssi)/(3 - error_cnt);
+        *rssi = (sum_rssi - min_rssi - max_rssi)/3;
     }
 
     return ret;

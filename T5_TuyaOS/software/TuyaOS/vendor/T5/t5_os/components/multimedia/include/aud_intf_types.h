@@ -191,6 +191,7 @@ typedef enum {
 	AUD_INTF_VOC_AEC_NS_LEVEL,			/**< noise level: 0/1/2 */
 	AUD_INTF_VOC_AEC_NS_PARA,			/**< noise value, range:1~8 */
 	AUD_INTF_VOC_AEC_DRC,				/**< voice volume value, range:0x10~0x1f */
+	AUD_INTF_VOC_VAD_SPTHR,				/**< vad SPthr parameter array list[14] */
 	AUD_INTF_VOC_AEC_MAX,
 } aud_intf_voc_aec_para_t;
 

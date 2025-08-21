@@ -3,6 +3,7 @@
 
 #include "tuya_cloud_types.h"
 
+extern CONST CHAR_T media_src_1k0db_zh[21336];
 extern CONST CHAR_T media_src_ai_zh[4257];
 extern CONST CHAR_T media_src_bm_action_app_zh[20469];
 extern CONST CHAR_T media_src_bm_del_name_zh[5430];
@@ -29,8 +30,10 @@ extern CONST CHAR_T media_src_please_again_zh[13472];
 extern CONST CHAR_T media_src_press_talk_zh[10413];
 extern CONST CHAR_T media_src_prologue_zh[16640];
 extern CONST CHAR_T media_src_random_dialogue_zh[7605];
+extern CONST CHAR_T media_src_sweep_frequency_zh[70848];
 extern CONST CHAR_T media_src_wake_dialogue_zh[9333];
 extern CONST CHAR_T media_src_wakeup_chat_zh[11277];
 extern CONST CHAR_T media_src_wakeup_zh[3933];
+extern CONST CHAR_T media_src_white_zh[23568];
 
 #endif // __MEDIA_SRC_ZH_H__

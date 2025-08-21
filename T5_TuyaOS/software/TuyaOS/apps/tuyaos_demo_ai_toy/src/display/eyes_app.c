@@ -1,4 +1,5 @@
 #include "tuya_ai_display.h"
+#include "gui_common.h"
 #include "lvgl.h"
 
 LV_IMG_DECLARE(Nature128);
@@ -15,11 +16,6 @@ static lv_obj_t *gif_half_bottom;
 static lv_obj_t *gif_full;
 static int current_gif_index = -1;
 
-typedef struct {
-    const void  *variable;
-    const char  *text;
-} ai_emotion_t;
-
 //! gif file
 static lv_img_dsc_t gif_files[11]; 
 
@@ -28,7 +24,7 @@ static lv_img_dsc_t gif_files[11];
 
 #define GIF_EMOTION_FILE_INDEX      7
 
-static const ai_emotion_t gif_emotion[] = {
+static const gui_emotion_t gif_emotion[] = {
     {&Nature128,        "neutral"     },
     {&Fearful128,       "fearful"     },
     {&Loving128,        "lovestruck"  },
@@ -50,50 +46,6 @@ static const ai_emotion_t gif_emotion[] = {
     {&gif_files[9],     "cool"        },
     {&gif_files[10],    "zany"        },
 };
-
-
-
-OPERATE_RET gif_img_load(char *filename, lv_img_dsc_t *img_dst)
-{
-    OPERATE_RET ret = OPRT_COM_ERROR;
-    lv_fs_file_t file;
-    lv_fs_res_t res;
-
-    res = lv_fs_open(&file, filename, LV_FS_MODE_RD);
-    if (res != LV_FS_RES_OK) {
-        LV_LOG_ERROR("Failed to open file: %s\n", filename);
-        return ret;
-    }
-
-    // 读取文件大小
-    lv_fs_seek(&file, 0, LV_FS_SEEK_END);  // 移动到文件末尾
-    uint32_t file_size;
-    lv_fs_tell(&file, &file_size);   // 获取文件大小
-    lv_fs_seek(&file, 0, LV_FS_SEEK_SET);   // 移动回文件开头
-
-    // 分配内存以存储文件内容
-    uint8_t *buffer = tkl_system_psram_malloc(file_size);
-    if (buffer == NULL) {
-        LV_LOG_ERROR("Memory allocation failed\n");
-        lv_fs_close(&file);
-        return ret;
-    }
-
-    uint32_t bytes_read;
-    res = lv_fs_read(&file, buffer, file_size, &bytes_read);
-    if (res != LV_FS_RES_OK || bytes_read != file_size) {
-        LV_LOG_ERROR("Failed to read file: %s\n", filename);
-        tkl_system_psram_free(buffer);  // 释放内存
-    }
-    else {
-        LV_LOG_WARN("------------------------gif file '%s' load successful !\r\n", filename);
-        img_dst->data = buffer;
-        img_dst->data_size = file_size;
-        ret = OPRT_OK;
-    }
-    lv_fs_close(&file);
-    return ret;
-}
 
 
 void eyes_gif_load(void)
@@ -122,35 +74,17 @@ void eyes_gif_load(void)
     gif_files[0] = Angry;
 
     for (i = 0; i < sizeof(gif_file_path) / sizeof(gif_file_path[0]); i++) {
-        gif_img_load(gif_file_path[i], &gif_files[i + 1]);
+        gui_img_load_psram(gif_file_path[i], &gif_files[i + 1]);
     }
 
     init = true;
 }
 
-
-static uint8_t eyes_emotion_get(char  *emotion)
-{
-    uint8_t which = 0;
-
-    int i = 0;
-    for (i = 0; i < sizeof(gif_emotion)/sizeof(gif_emotion[0]); i++) {
-        if (0 == strcasecmp(gif_emotion[i].text, emotion)) {
-            bk_printf("find emotion %s\r\n", gif_emotion[i].text);
-            which = i;
-            break;
-        }
-    }
-
-    return which;
-}
-
-
 void eyes_emotion_flush(char  *emotion)
 {
     uint8_t index = 0;
 
-    index = eyes_emotion_get(emotion);
+    index = gui_emotion_find(gif_emotion, CNTSOF(gif_emotion), emotion);
 
     if (current_gif_index == index) {
         return;
@@ -165,18 +99,18 @@ void eyes_emotion_flush(char  *emotion)
         lv_obj_clear_flag(gif_half_top, LV_OBJ_FLAG_HIDDEN);
         lv_obj_clear_flag(gif_half_bottom, LV_OBJ_FLAG_HIDDEN);
 
-        lv_gif_set_src(gif_half_top, gif_emotion[index].variable);
-        lv_gif_set_src(gif_half_bottom, gif_emotion[index].variable); // 相同图片
+        lv_gif_set_src(gif_half_top, gif_emotion[index].source);
+        lv_gif_set_src(gif_half_bottom, gif_emotion[index].source); // 相同图片
     } else {
         lv_obj_add_flag(gif_half_top, LV_OBJ_FLAG_HIDDEN);
         lv_obj_add_flag(gif_half_bottom, LV_OBJ_FLAG_HIDDEN);
 
         lv_obj_clear_flag(gif_full, LV_OBJ_FLAG_HIDDEN);
 
-        lv_gif_set_src(gif_full, gif_emotion[index].variable); // 相同图片
+        lv_gif_set_src(gif_full, gif_emotion[index].source); // 相同图片
     }
 #else
-    lv_gif_set_src(gif_full, gif_emotion[index].variable); 
+    lv_gif_set_src(gif_full, gif_emotion[index].source); 
 #endif
 
 }

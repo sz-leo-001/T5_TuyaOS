@@ -29,9 +29,18 @@ typedef struct {
     VOID *user_data;
 } TUYA_AI_CHAT_CBS_T;
 
+// tts.order.supports
+typedef struct {
+    UINT8_T tts_overwrite;      // tts.order.supports cfg overwrite, default is 0
+    UINT32_T bit_rate;          // bit rate in bps, default is 16000, set 48000 or 64000 to reduce latency in poor network conditions
+    UINT32_T sample_rate;       // sample rate in Hz, default is 16000
+    CONST CHAR_T *format;       // default is "mp3", set to "opus" if your player supports opus decoding
+} TY_AI_CHAT_TTS_CFG_T;
+
 typedef struct {
     TUYA_AI_ENCODER_T *encoder;     // encoder handle
     TUYA_AI_ENCODER_INFO_T info;    // encoder info
+    TY_AI_CHAT_TTS_CFG_T tts_cfg;   // tts configuration
 } TY_AI_CHAT_UPLOAD_PARA_T;
 
 OPERATE_RET tuya_ai_chat_proto_init(TUYA_AI_CHAT_CBS_T *cbs);
@@ -84,6 +93,8 @@ OPERATE_RET tuya_ai_text_proto_upload_data(AI_STREAM_TYPE type, CHAR_T *data, UI
 OPERATE_RET tuya_ai_text_proto_stop(VOID);
 
 OPERATE_RET tuya_ai_chat_proto_end(VOID);
+
+OPERATE_RET tuya_ai_chat_proto_request_alert(CONST CHAR_T *prompt);
 
 OPERATE_RET tuya_voice_proto_get_tts_text(CHAR_T *str);
 

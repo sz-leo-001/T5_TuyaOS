@@ -134,16 +134,17 @@ def get_current_config(config_path: str) -> Dict[str, Tuple[str, int]]:
     return config
 
 def load_json_files(file_paths: List[str], flash_defaults: Dict, sram_defaults: Dict, psram_defaults: Dict) -> Tuple[
-    Dict, Dict, Dict, Dict, Optional[str]]:
+    Dict, Dict, Dict, Dict, Optional[str], Optional[str]]:
     total_gpio = {}
     sram = {}
     psram = {}
     flash = {}
     flash_map_ver = "2.0"  # 默认版本
+    use_private_helix = 'n'
 
     # 处理用户配置文件不存在的情况
     if not file_paths:
-        return {}, {}, {}, {}, flash_map_ver
+        return {}, {}, {}, {}, flash_map_ver, use_private_helix
 
     for file_path in file_paths:
         try:
@@ -155,6 +156,10 @@ def load_json_files(file_paths: List[str], flash_defaults: Dict, sram_defaults: 
         # 处理flash_map_ver
         if 'flash_map_ver' in data:
             flash_map_ver = data['flash_map_ver']
+
+        # 处理helix lib select
+        if 'use_private_helix' in data:
+            use_private_helix = data['use_private_helix']
 
         # 处理SRAM
         if 'sram' in data:
@@ -183,7 +188,7 @@ def load_json_files(file_paths: List[str], flash_defaults: Dict, sram_defaults: 
             else:
                 total_gpio[gpio_id] = item.copy()
 
-    return total_gpio, sram, psram, flash, flash_map_ver
+    return total_gpio, sram, psram, flash, flash_map_ver, use_private_helix
 
 def generate_header_file(core, items, output_dir):
     field_order = [
@@ -345,7 +350,7 @@ def process_flash(flash_data: Dict, defaults: Dict, flash_map_ver: str) -> Dict:
     processed['ota_flash_size'] = ota_size
     return processed
 
-def update_config(config_path: str, sram: Dict, psram: Dict, cpu: str, sram_defaults: Dict):
+def update_config(config_path: str, sram: Dict, psram: Dict, cpu: str, sram_defaults: Dict, items: Dict):
     current_config = get_current_config(config_path)
     changes = {}
 
@@ -354,6 +359,17 @@ def update_config(config_path: str, sram: Dict, psram: Dict, cpu: str, sram_defa
         ('CONFIG_CPU1_APP_RAM_SIZE', 'cpu1_sram_size'),
         ('CONFIG_CPU2_APP_RAM_SIZE', 'cpu2_sram_size')
     ]
+
+    item_keys = [
+        ('CONFIG_USE_PRIVATE_HELIX', 'helix_select')
+    ]
+
+    if items:
+        for item, item_key in item_keys:
+            current_val = current_config.get(item, (None, 0))[1]
+            new_val = items[item_key]
+            if current_val != new_val:
+                changes[item] = new_val
 
     for config_key, sram_key in sram_keys:
         current_val = current_config.get(config_key, (None, 0))[1]
@@ -380,6 +396,8 @@ def update_config(config_path: str, sram: Dict, psram: Dict, cpu: str, sram_defa
         if current_size != new_size:
             changes[size_key] = new_size
 
+    print(changes)
+
     if changes:
         with open(config_path, 'r+') as f:
             lines = []
@@ -389,8 +407,12 @@ def update_config(config_path: str, sram: Dict, psram: Dict, cpu: str, sram_defa
                 key_found = False
                 for key in changes:
                     if line_strip.startswith(f"{key}="):
-                        hex_val = size_to_hex_str(changes[key])
-                        lines.append(f"{key}={hex_val}\n")
+                        if changes[key] == 'y' or changes[key] == 'n':
+                            lines.append(f"{key}={changes[key]}\n")
+                            print(f"xxxxxxxxxxxxxxxxxxxxxxxxxxxxx:   {key}={changes[key]}\n")
+                        else:
+                            hex_val = size_to_hex_str(changes[key])
+                            lines.append(f"{key}={hex_val}\n")
                         existing_keys.add(key)
                         key_found = True
                         break
@@ -507,7 +529,7 @@ def main():
         }
 
         # 加载用户配置
-        total_gpio, sram_raw, psram_raw, flash_raw, flash_map_ver = load_json_files(
+        total_gpio, sram_raw, psram_raw, flash_raw, flash_map_ver, helix_select = load_json_files(
             json_files, {}, {}, {}
         )
 
@@ -543,10 +565,16 @@ def main():
         for k in ['cpu0_flash_size', 'cpu1_flash_size', 'ota_flash_size']:
             print(f"{k}: {kbytes_str(flash[k])}")
 
+        print(f"\nhilex library select: {helix_select}")
+
+        items = {'helix_select': helix_select}
+
+        print(items)
+
         # 更新配置文件
-        update_config(config_paths['cpu0'], sram, psram, '0', sram_defaults)
-        update_config(config_paths['cpu1'], sram, psram, '1', sram_defaults)
-        update_config(config_paths['cpu2'], sram, psram, '2', sram_defaults)
+        update_config(config_paths['cpu0'], sram, psram, '0', sram_defaults, items)
+        update_config(config_paths['cpu1'], sram, psram, '1', sram_defaults, items)
+        update_config(config_paths['cpu2'], sram, psram, '2', sram_defaults, items)
 
         # 更新flash.csv
         update_flash_csv(csv_path, flash, flash_defaults, flash_map_ver)

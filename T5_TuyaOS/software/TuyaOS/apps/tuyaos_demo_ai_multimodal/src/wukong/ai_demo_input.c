@@ -59,18 +59,18 @@ STATIC VOID __ai_trigger_mode_hold(PUSH_KEY_TYPE_E type)
         if(ai_input_ctx.recorder_state != RECORDER_STATUS_STOPPED) {
             ai_input_ctx.recorder_state = RECORDER_STATUS_STOPPED;
             tuya_ai_input_stop();
+            tuya_ai_output_stop(TRUE);
         }
 
         if(!tuya_ai_client_is_ready()) {
             ai_demo_player_alert(AT_NETWORK_DISCONNECT);
         } else {
-            tuya_ai_output_stop(TRUE);
             tuya_ai_input_start(TRUE);
             ai_input_ctx.recorder_state = RECORDER_STATUS_PROC;
         }
     } else if(type == RELEASE_KEY) {
         if(ai_input_ctx.recorder_state != RECORDER_STATUS_STOPPED) {
-            tal_system_sleep(AI_DEMO_INPUT_DELAY);
+            // tal_system_sleep(AI_DEMO_INPUT_DELAY);
             ai_input_ctx.recorder_state = RECORDER_STATUS_STOPPED;
             tuya_ai_input_stop();
         }
@@ -203,7 +203,7 @@ STATIC INT_T __ai_input_video(TKL_VENC_FRAME_T *pframe)
         pts = pframe->pts;
     }
 
-    rt = tuya_ai_video_input(timestamp, pts, pframe->pbuf, pframe->buf_size, pframe->buf_size);
+    rt = tuya_ai_video_input(timestamp, pts, (BYTE_T *)pframe->pbuf, pframe->buf_size, pframe->buf_size);
     if(rt != OPRT_OK) {
         PR_ERR("ai video input failed %d", rt);
         return 1;
@@ -224,7 +224,7 @@ STATIC VOID __ai_input_vad_data_cb(UINT8_T *data, UINT_T len)
     if(ai_input_ctx.vad_upload_enable) {
         rt = tuya_ai_audio_input(0, 0, data, len, len);
         if(rt != OPRT_OK) {
-            PR_ERR("ai video input failed %d", rt);
+            PR_ERR("ai audio input failed %d", rt);
         }
     }
 }
@@ -288,7 +288,6 @@ STATIC VOID __ai_input_asr_cb(UINT32_T result)
         return ;
     }
 
-    ai_input_ctx.vad_upload_enable = TRUE;
     ai_demo_vad_stop();
     tuya_ai_output_stop(TRUE);
     tuya_ai_input_start(TRUE);
@@ -298,6 +297,7 @@ STATIC VOID __ai_input_asr_cb(UINT32_T result)
 
     tal_system_sleep(AI_DEMO_INPUT_DELAY);
     ai_demo_vad_start();
+    ai_input_ctx.vad_upload_enable = TRUE;
 }
 
 STATIC OPERATE_RET __ai_video_dvp_init(VOID)
@@ -450,9 +450,9 @@ static OPERATE_RET __ai_video_uvc_init(void)
     ext_conf.camera.fmt = TKL_CODEC_VIDEO_MJPEG;
     ext_conf.camera.power_pin = TUYA_GPIO_NUM_28;
     ext_conf.camera.active_level = TUYA_GPIO_LEVEL_HIGH;
-    vi_config.isp.width = 640;
+    vi_config.isp.width = 800;
     vi_config.isp.height = 480;
-    vi_config.isp.fps = 30;
+    vi_config.isp.fps = 15;
     vi_config.pdata = &ext_conf;
     tkl_vi_init(&vi_config, 0);
 
@@ -532,7 +532,7 @@ OPERATE_RET ai_demo_input_init(AI_DEMO_INPUT_CFG_T *cfg)
 
     TUYA_CALL_ERR_RETURN(_ai_input_key_init(cfg));
     TUYA_CALL_ERR_RETURN(_ai_input_audio_init(cfg));
-    TUYA_CALL_ERR_RETURN(_ai_input_video_init(cfg));
+    // TUYA_CALL_ERR_RETURN(_ai_input_video_init(cfg));
     ai_demo_vad_set_pipe(__ai_input_vad_data_cb);
     ai_demo_vad_set_state_cb(__ai_input_vad_state_cb);
 

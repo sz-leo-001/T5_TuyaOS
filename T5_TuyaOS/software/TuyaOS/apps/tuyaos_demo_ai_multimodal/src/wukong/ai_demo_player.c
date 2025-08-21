@@ -18,7 +18,6 @@
  */
 
 #include "uni_log.h"
-#include "mqc_app.h"
 #include "tuya_ws_db.h"
 #include "tal_system.h"
 #include "ai_demo_player.h"
@@ -28,7 +27,6 @@
 #include "./board/tkl_player.h"
 #include "./assets/media_src.h"
 
-#define MQTT_PROTOCOL_AUDIO (9000)
 #define DEFAULT_VALUME 40
 #define VOLUME_STEP 10
 #define KV_VOLUME_KEY "kv.volume"
@@ -59,7 +57,7 @@ STATIC VOID __player_volume_init(VOID)
 STATIC INT_T __get_lang_code(VOID)
 {
     INT_T lang = 0;
-    CHAR_T *region = get_gw_region();
+    CONST CHAR_T *region = get_gw_region();
     if (0 == strlen(region)) {
         CHAR_T ccode[COUNTRY_CODE_LEN] = {0};
         tal_wifi_get_country_code(ccode);
@@ -69,41 +67,6 @@ STATIC INT_T __get_lang_code(VOID)
     }
 
     return lang;
-}
-
-/*
-{
-	"data": {
-		"bizType": "EVENT",
-		"data": {
-			"data": {
-				"eventId": "5c9391ea-a81c-4aa2-98f3-a6ad-fff41970",
-				"time": 1747878626100
-			},
-			"type": "asrInterrupt"
-		},
-		"bizId": "a07fa977-1ab8-478d-8325-44e5-a337f2a5"
-	},
-	"protocol": 9000,
-	"s": 1548305,
-	"t": 1747878626
-}
-*/
-STATIC OPERATE_RET __mqtt_audio_cb(IN ty_cJSON *root_json)
-{
-    ty_cJSON * item = ty_cJSON_GetObjectItem(root_json, "data");
-    item = ty_cJSON_GetObjectItem(item, "bizType");
-    if(item && ty_cJSON_IsString(item)) {
-        if(strcmp(item->valuestring, "EVENT") == 0) {
-            item = ty_cJSON_GetObjectItem(root_json, "data");
-            item = ty_cJSON_GetObjectItem(item, "data");
-            item = ty_cJSON_GetObjectItem(item, "type");
-            if(item && ty_cJSON_IsString(item) && strcmp(item->valuestring, "asrInterrupt") == 0) {
-                tuya_ai_output_stop(TRUE);
-            }
-        }
-    }
-    return OPRT_OK;
 }
 
 OPERATE_RET ai_demo_player_init(AI_DEMO_PLAYER_CFG_T *cfg)
@@ -184,7 +147,7 @@ OPERATE_RET ai_demo_player_alert(ALERT_TYPE_E type)
 
     if(audio_data) {
         tuya_ai_output_start();
-        tuya_ai_output_write(AI_PT_AUDIO, audio_data, audio_size);
+        tuya_ai_output_write(AI_PT_AUDIO, (BYTE_T *)audio_data, audio_size);
         tuya_ai_output_stop(FALSE);
     }
 

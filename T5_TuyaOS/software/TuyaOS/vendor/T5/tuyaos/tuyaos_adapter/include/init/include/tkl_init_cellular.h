@@ -29,6 +29,8 @@ typedef struct {
     OPERATE_RET (*get_ip)                   (NW_IP_S *ip);
     OPERATE_RET (*get_ipv6)                 (NW_IP_TYPE type, NW_IP_S *ip);
     OPERATE_RET (*get_ccid)                 (CHAR_T *ccid);
+    OPERATE_RET (*get_rssi)                 (CHAR_T *rssi);
+    OPERATE_RET (*get_volt)                 (UINT32_T *volt);
 } TKL_CELLULAR_DESC_T;
 
 /**

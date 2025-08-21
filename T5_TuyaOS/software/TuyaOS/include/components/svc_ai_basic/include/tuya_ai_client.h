@@ -56,6 +56,12 @@ VOID tuya_ai_client_reg_cb(AI_BASIC_DATA_HANDLE cb);
 OPERATE_RET tuya_ai_client_init(AI_MQTT_RECV_CB cb);
 
 /**
+ * @brief ai client deinit
+ *
+ */
+VOID tuya_ai_client_deinit(VOID);
+
+/**
  * @brief is ai client ready
  *
  * @return TRUE is ready, FALSE is not ready

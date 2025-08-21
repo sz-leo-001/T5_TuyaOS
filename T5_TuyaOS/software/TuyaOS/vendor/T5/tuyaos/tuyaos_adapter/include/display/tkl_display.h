@@ -210,7 +210,7 @@ struct lcd_reset_seq {
 struct lcd_reg_set {
     UINT8_T r;
     UINT8_T len;
-    UINT8_T v[16];
+    UINT8_T v[64];
 };
 
 struct lcd_init_s {

@@ -38,7 +38,9 @@ typedef uint8_t AUDIO_ANALYSIS_TYPE_E;
 #define AUDIO_ANALYSIS_TYPE_RANG   0x00
 #define AUDIO_ANALYSIS_TYPE_SINGLE 0x01
 #define AUDIO_ANALYSIS_TYPE_SWEEP  0x02
-#define AUDIO_ANALYSIS_TYPE_MAX    0x03
+#define AUDIO_ANALYSIS_TYPE_SWEEPSPECIAL  0x03
+#define AUDIO_ANALYSIS_TYPE_MINSIN  0x04
+#define AUDIO_ANALYSIS_TYPE_MAX    0x05
 
 /***********************************************************
 ***********************typedef define***********************
@@ -55,7 +57,7 @@ typedef struct {
 // 单频默认配置
 #define AUDIO_ANALYSIS_DEFAULT_PARAMS_GET_SINGLE(params) \
     do { \
-        (params)->amp = -3; /* dB */ \
+        (params)->amp = 0; /* dB */ \
         (params)->freq = 1000; /* Hz */ \
         (params)->t = 2; /* 秒 */ \
         (params)->sr = 16000; /* 采样率 */ \
@@ -78,6 +80,26 @@ typedef struct {
         (params)->t = 10; /* 秒 */ \
         (params)->sr = 16000; /* 采样率 */ \
     } while(0)
+
+// 扫频特殊默认配置
+#define AUDIO_ANALYSIS_DEFAULT_PARAMS_GET_SWEEPSPECIAL(params) \
+    do { \
+        (params)->amp = -3; /* dB */ \
+        (params)->freq_start = 1000; /* 起始频率 */ \
+        (params)->freq_end = 5000; /* 结束频率 */ \
+        (params)->t = 10; /* 秒 */ \
+        (params)->sr = 16000; /* 采样率 */ \
+    } while(0)
+
+// 最小单频默认配置
+#define AUDIO_ANALYSIS_DEFAULT_PARAMS_GET_MINSIN(params) \
+    do { \
+        (params)->amp = -90; /* dB */ \
+        (params)->freq = 1000; /* Hz */ \
+        (params)->t = 2; /* 秒 */ \
+        (params)->sr = 16000; /* 采样率 */ \
+    } while(0)
+
 
 /***********************************************************
 ********************function declaration********************

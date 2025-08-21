@@ -2443,3 +2443,22 @@ uint32_t pwm_hal_get_tim_ccr2(pwm_hal_t *hal, pwm_ch_t hw_ch)
 	return val;
 }
 
+uint32_t pwm_hal_get_ccmr_chan_polarity(pwm_hal_t *hal, pwm_chan_t hw_ch)
+{
+	switch(hw_ch) {
+	case 0:
+		return pwm_hal_get_pwm_ccmr_ch1p(hal);
+	case 1:
+		return pwm_hal_get_pwm_ccmr_ch2p(hal);
+	case 2:
+		return pwm_hal_get_pwm_ccmr_ch3p(hal);
+	case 3:
+		return pwm_hal_get_pwm_ccmr_ch4p(hal);
+	case 4:
+		return pwm_hal_get_pwm_ccmr_ch5p(hal);
+	case 5:
+		return pwm_hal_get_pwm_ccmr_ch6p(hal);
+	default:
+		return 0;
+	}
+}

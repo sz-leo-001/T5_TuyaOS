@@ -32,7 +32,7 @@ typedef enum {
 } VAD_STATE_E;
 
 #define DEF_WAKUP_TIMEOUT_S 30 //s
-#define DEF_VAD_END_THRESHOLD_MS 500 //ms
+#define DEF_VAD_END_THRESHOLD_MS 300 //ms
 #define DEF_VAD_START_THRESHOLD_MS 300 //ms
 
 typedef struct {

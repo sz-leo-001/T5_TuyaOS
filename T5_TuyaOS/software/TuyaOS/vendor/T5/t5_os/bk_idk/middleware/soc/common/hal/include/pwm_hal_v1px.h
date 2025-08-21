@@ -995,7 +995,7 @@ uint32_t pwm_hal_get_tim_arr(pwm_hal_t *hal, pwm_ch_t hw_ch);
 uint32_t pwm_hal_get_tim_ccr1(pwm_hal_t *hal, pwm_ch_t hw_ch);
 uint32_t pwm_hal_get_tim_ccr2(pwm_hal_t *hal, pwm_ch_t hw_ch);
 void pwm_hal_set_multi_chan_tim_enable(pwm_hal_t *hal, uint32_t hw_ch, uint32_t value);
-
+uint32_t pwm_hal_get_ccmr_chan_polarity(pwm_hal_t *hal, pwm_chan_t hw_ch);
 #if CONFIG_PWM_PM_CB_SUPPORT
 #define pwm_hal_pm_backup(hal, pm_backup) pwm_ll_pm_backup((hal)->id, pm_backup)
 #define pwm_hal_pm_restore(hal, pm_backup) pwm_ll_pm_restore((hal)->id, pm_backup)

@@ -67,7 +67,7 @@ gpio_id_t tkl_adc_to_pin_func(adc_chan_t adc)
         default:
             break;
     }
-    bk_printf("tkl_adc_to_pin_func adc:%d,%d\r\n",adc,gpio_pin);
+    // bk_printf("tkl_adc_to_pin_func adc:%d,%d\r\n",adc,gpio_pin);
     return gpio_pin;
 }
 
@@ -214,7 +214,7 @@ OPERATE_RET tkl_adc_read_data(TUYA_ADC_NUM_E unit_num, INT32_T *buff, UINT16_T l
         bk_printf("error port num: %d:%d\r\n", unit_num, __LINE__);
         return OPRT_INVALID_PARM;
     }
-    if (unit_num * g_adc_read_size[unit_num] > len) {
+    if (g_adc_current_ch_num * g_adc_read_size[unit_num] > len) {
         bk_printf("param len err:%d !!!\r\n",len);
         ret = OPRT_COM_ERROR;
     }
@@ -248,22 +248,19 @@ OPERATE_RET tkl_adc_read_single_channel(TUYA_ADC_NUM_E unit_num, UINT8_T ch_id, 
     }
 
     if(g_adc_init[curr_ch_index] == TRUE) {
-        // gpio_dev_unmap(tkl_adc_to_pin_func(g_config[curr_ch_index].chan));
+        gpio_dev_unmap(tkl_adc_to_pin_func(g_config[curr_ch_index].chan));
         BK_LOG_ON_ERR(bk_adc_init(g_config[curr_ch_index].chan));
         BK_LOG_ON_ERR(bk_adc_set_config(&g_config[curr_ch_index]));
         BK_LOG_ON_ERR(bk_adc_enable_bypass_clalibration());
         BK_LOG_ON_ERR(bk_adc_start());
+        bk_adc_set_channel(g_config[curr_ch_index].chan);
+        bk_adc_read_raw(g_config[curr_ch_index].output_buf, g_adc_read_size[unit_num], time_out);
 
-        // bk_adc_set_channel(g_config[curr_ch_index].chan);
-        // bk_adc_read_raw(g_config[curr_ch_index].output_buf, g_adc_read_size[unit_num], time_out);
-        // for (int i = 0; i < g_adc_read_size[unit_num]; i++) {
-        //     data[i] = (INT32_T)g_config[curr_ch_index].output_buf[i];
-        // }
-
-        for (int i = 0; i < g_config[curr_ch_index].output_buf_len; i++) {
-            BK_LOG_ON_ERR(bk_adc_read(&data[i], ADC_READ_SEMAPHORE_WAIT_TIME));
+        for (int i = 0; i < g_adc_read_size[unit_num]; i++) {
+            data[i] = (INT32_T)g_config[curr_ch_index].output_buf[i];
+            // bk_printf("%d ", g_config[curr_ch_index].output_buf[i]);
         }
-
+        // bk_printf("\r\n");
         bk_adc_stop();
         bk_adc_deinit(g_config[curr_ch_index].chan);
     }
@@ -290,69 +287,37 @@ INT32_T tkl_adc_temperature_get(VOID_T)
  *
  * @param[in] port_num: adc port number
  * @param[out] data: convert voltage, voltage range to -vref - +vref
+ * @param[in] len: channel number
  *
  * @return OPRT_OK on success. Others on error, please refer to tuya_error_code.h
  *
  */
-extern float saradc_calculate(UINT16 adc_val);
-OPERATE_RET tkl_adc_read_voltage(TUYA_ADC_NUM_E port_num, INT32_T *buff, UINT16_T len)
+extern float bk_adc_data_calculate(uint16_t adc_val, uint8_t adc_chan);
+OPERATE_RET tkl_adc_read_voltage(TUYA_ADC_NUM_E port_num, INT32_T *buf, UINT16_T len)
 {
-    uint16_t value   = 0;
-    float cali_value = 0;
-    uint8_t read_cnt = 0;
-
-    if(adc[port_num] != port_num && port_num > ADC_DEV_NUM-1) {
-        bk_printf("error port num: %d:%d\r\n", port_num, __LINE__);
+    if (port_num > ADC_DEV_NUM-1 && adc[port_num] != port_num) {
         return OPRT_INVALID_PARM;
     }
 
-    BK_LOG_ON_ERR(bk_adc_acquire());
-    sys_drv_set_ana_pwd_gadc_buf(1);
+    uint32_t sample_cnt = g_adc_current_ch_num * g_adc_read_size[port_num];
 
-    for(int i = 0; i < g_adc_current_ch_num; i++) {
-        if(g_adc_init[i] == TRUE) {
-            gpio_dev_unmap(tkl_adc_to_pin_func(g_config[i].chan));
-            BK_LOG_ON_ERR(bk_adc_init(g_config[i].chan));
-#if 0
-            bk_printf("adc_mode:%d\r\n", g_config[i].adc_mode);
-            bk_printf("src_clk:%d\r\n", g_config[i].src_clk);
-            bk_printf("clk:%x\r\n", g_config[i].clk);
-            bk_printf("saturate_mode:%d\r\n", g_config[i].saturate_mode);
-            bk_printf("steady_ctrl:%d\r\n", g_config[i].steady_ctrl);
-            bk_printf("adc_filter:%d\r\n", g_config[i].adc_filter);
-            bk_printf("sample_rate:%d\r\n", g_config[i].sample_rate);
-#endif
-            BK_LOG_ON_ERR(bk_adc_set_config(&g_config[i]));
-            BK_LOG_ON_ERR(bk_adc_enable_bypass_clalibration());
-            BK_LOG_ON_ERR(bk_adc_start());
-            for(int j = 0; j < g_config[i].output_buf_len; j++) {
-                BK_LOG_ON_ERR(bk_adc_read(&value, 1000));
-                if(g_config[i].chan == 0)
-                {
-                    //cali_value = ((float)value/4096*5)*1.2*1000;
-                    cali_value = saradc_calculate(value);
-                    cali_value = cali_value*5/2;
-                }
-                else if(g_config[i].chan == 7 || g_config[i].chan == 8 || g_config[i].chan == 9)
-                {
-                    bk_printf("adc_chan %d has been used\r\n", g_config[i].chan);
-                }
-                else
-                {
-                    //cali_value = ((float)value/4096*2)*1.2*1000;
-                    cali_value = saradc_calculate(value);
-                }
+    if (sample_cnt > len)
+        return -1;
 
-                buff[read_cnt] = (INT32_T) (cali_value * 1000);
-                bk_printf("buff[%d]:%dmv\r\n", read_cnt, buff[read_cnt]);
-                read_cnt++;
-            }
-            bk_adc_stop();
-            bk_adc_deinit(g_config[i].chan);
-        }
+    INT32_T *adc_sample = tkl_system_malloc(sizeof(uint32_t) * sample_cnt);
+    if (adc_sample == NULL) {
+        return OPRT_MALLOC_FAILED;
     }
-    sys_drv_set_ana_pwd_gadc_buf(0);
-    bk_adc_release();
+
+    tkl_adc_read_data(port_num, adc_sample, sample_cnt);
+
+    for (int i = 0; i < sample_cnt; i++) {
+        buf[i] = (uint32_t)(1000 * bk_adc_data_calculate(adc_sample[i], g_config[i/g_adc_read_size[port_num]].chan));
+        // bk_printf("--: %d, %d %d\r\n", g_config[i/g_adc_read_size[port_num]].chan, adc_sample[i], buf[i]);
+    }
+
+    tkl_system_free(adc_sample);
+    adc_sample = NULL;
 
     return 0;
 }

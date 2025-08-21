@@ -11,9 +11,10 @@
 
 struct bk_modem_dce_pdp_ctx_s
 {
-    char  cid[BK_MODEM_DCE_CID_LEN+1];
-//  char  *type;
-    char  apn[BK_MODEM_DCE_APN_LEN+1];
+    char            rssi;
+    uint32_t        volt;
+    char            apn[BK_MODEM_DCE_APN_LEN+1];
+    char            cid[BK_MODEM_DCE_CID_LEN+1];
 };
 
 extern bool bk_modem_dce_send_at(void);

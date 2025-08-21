@@ -141,7 +141,7 @@ OPERATE_RET tkl_ipc_send_no_sync(TKL_IPC_HANDLE handle, CONST UINT8_T *buf, UINT
         return OPRT_INVALID_PARM;
     }
 
-    bk_printf("ipc send async %x\n", __g_ipc[idx].handle);
+    // bk_printf("ipc send async %x\n", __g_ipc[idx].handle);
     int ret = media_ipc_send(&__g_ipc[idx].handle, (void*)buf, buf_len, 0);
     if (ret != BK_OK) {
         bk_printf("Error: ipc send failed, %d\n", ret);

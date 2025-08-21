@@ -289,6 +289,16 @@ typedef OPERATE_RET(*mqc_protocol_handler_cb)(IN ty_cJSON *root_json);
 OPERATE_RET mqc_app_register_cb(UINT_T mq_pro, mqc_protocol_handler_cb handler);
 
 /**
+ * @brief Unregister handler for specific protocol
+ *
+ * @param[in] mq_pro Protocol ID, see PRO_XX defined above
+ * @param[in] handler Callback when protocol data got
+ *
+ * @return OPRT_OK on success. Others on error, please refer to tuya_error_code.h
+ */
+OPERATE_RET mqc_app_unregister_cb(UINT_T mq_pro, mqc_protocol_handler_cb handler);
+
+/**
  * @brief Publish map data to MQTT broker asynchronously
  *
  * @param[in] dt_body Map data defined by FLOW_BODY_ST
