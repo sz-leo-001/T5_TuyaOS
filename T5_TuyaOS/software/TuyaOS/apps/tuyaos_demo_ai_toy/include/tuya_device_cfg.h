@@ -59,30 +59,32 @@ extern "C" {
 #define GFW_FIRMWARE_KEY_TY "keyw3ajh4nytqpuk"
 #define GFW_FIRMWARE_KEY "keyfqaeurftaekfg"
 
+#define BM_VOICE_POWER_EN               TUYA_GPIO_NUM_47
+#define BM_BT_POWER_EN                  TUYA_GPIO_NUM_17
+#define BM_T5_CAMERA_EN                 TUYA_GPIO_NUM_28
+#define BM_RK_POWER_EN                  TUYA_GPIO_NUM_22
+
+#define BM_T5_KEY_PIN                   TUYA_GPIO_NUM_23
+#define BM_TOUCH_CFG_PIN                TUYA_GPIO_NUM_19
+#define BM_VOICE_TOUCH_CFG_PIN          TUYA_GPIO_NUM_42
+#define APP_VOICE_UART                  TUYA_UART_NUM_0
+
+#define BM_T5_POWER_PIN                 TUYA_GPIO_NUM_18
+#define LONE_PRESS_TIME                 3000 // long press time, uint: ms
+
+#define BM_IMU_IRQ                      TUYA_GPIO_NUM_25
+#define BM_IMU_IIC_SCL                  TUYA_GPIO_NUM_38
+#define BM_IMU_IIC_SDA                  TUYA_GPIO_NUM_39
+#define BM_RMS_VOLUME                   1
+#define TUYA_POWER_ADC                  TUYA_GPIO_NUM_24 //TUYA_GPIO_NUM_22
+#define TUYA_POWER_ADC_CH               2               //5
+
 #if defined(T5AI_BM) && T5AI_BM == 1
     #define LCD_DEV_NAME                    "gc9a01"
-    #define LCD_WIDTH                       128
-    #define LCD_HEIGHT                      128
-    #define LCD_ROTATION                    TKL_DISP_ROTATION_180
-    #define LCD_FPS                         10
-
-    #define BM_VOICE_POWER_EN               TUYA_GPIO_NUM_47
-    #define BM_BT_POWER_EN                  TUYA_GPIO_NUM_17
-    #define BM_T5_CAMERA_EN                 TUYA_GPIO_NUM_28
-    #define BM_RK_POWER_EN                  TUYA_GPIO_NUM_22
-
-    #define BM_T5_KEY_PIN                   TUYA_GPIO_NUM_23
-    #define BM_TOUCH_CFG_PIN                TUYA_GPIO_NUM_19
-    #define BM_VOICE_TOUCH_CFG_PIN          TUYA_GPIO_NUM_42
-    #define APP_VOICE_UART                  TUYA_UART_NUM_0
-
-    #define BM_T5_POWER_PIN                 TUYA_GPIO_NUM_18
-    #define LONE_PRESS_TIME                 3000 // long press time, uint: ms
-
-    #define BM_IMU_IRQ                      TUYA_GPIO_NUM_25
-    #define BM_IMU_IIC_SCL                  TUYA_GPIO_NUM_38
-    #define BM_IMU_IIC_SDA                  TUYA_GPIO_NUM_39
-    #define BM_RMS_VOLUME                   1
+	#define LCD_WIDTH        				240
+	#define LCD_HEIGHT       				240
+	#define LCD_ROTATION     				TKL_DISP_ROTATION_0
+	#define LCD_FPS          				15
 
     #define TUYA_AI_TOY_AUDIO_TRIGGER_PIN   BM_T5_KEY_PIN
     #define TUYA_AI_TOY_SPK_EN_PIN          TUYA_GPIO_NUM_27
@@ -93,8 +95,6 @@ extern "C" {
     // default battery
     #define TUYA_AI_TOY_BATTERY_ENABLE      1
     #define TUYA_AI_TOY_CHARGE_PIN          TUYA_GPIO_NUM_21
-    #define TUYA_POWER_ADC                  TUYA_GPIO_NUM_24 //TUYA_GPIO_NUM_22
-    #define TUYA_POWER_ADC_CH               2               //5
 #elif defined(T5AI_BOARD) && T5AI_BOARD == 1
     // default pins
     #define TUYA_AI_TOY_AUDIO_TRIGGER_PIN   TUYA_GPIO_NUM_12

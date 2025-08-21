@@ -54,6 +54,11 @@ ifeq ($(CONFIG_T5AI_BOARD), y)
 LOCAL_SRC_FILES += $(LOCAL_PATH)/src/display/wechat_app.c
 endif
 
+ifeq ($(CONFIG_T5AI_BM), y)
+LOCAL_SRC_FILES += $(LOCAL_PATH)/src/display/eyes_app.c
+LOCAL_SRC_FILES += $(shell find $(LOCAL_PATH)/src/display/ui/eyes  -name "*.c" -o -name "*.cpp" -o -name "*.cc")
+endif
+
 ifeq ($(CONFIG_T5AI_BOARD_EYES), y)
 LOCAL_SRC_FILES += $(LOCAL_PATH)/src/display/eyes_app.c
 LOCAL_SRC_FILES += $(shell find $(LOCAL_PATH)/src/display/ui/eyes  -name "*.c" -o -name "*.cpp" -o -name "*.cc")

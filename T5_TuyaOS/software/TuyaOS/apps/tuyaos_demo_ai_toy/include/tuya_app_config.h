@@ -16,6 +16,8 @@ Copyright(C),2018-2020, 涂鸦科技 www.tuya.comm
 extern "C" {
 #endif
 
+#define LV_COLOR_16_SWAP 1
+#define LCD_SPI_DISPLAY 1
 #define T5AI_BM 1
 // CONFIG_T5AI_BOARD is not set
 // CONFIG_T5AI_BOARD_CELLULAR is not set
@@ -25,6 +27,7 @@ extern "C" {
 // CONFIG_T5AI_BOARD_ROBOT is not set
 // CONFIG_ENABLE_TUYA_CAMERA is not set
 // CONFIG_ENABLE_AUDIO_DUAL_DMIC is not set
+#define LCD_SPI_DEVICE_NUM 1
 #define ENABLE_TUYA_UI 1
 
 #ifdef __cplusplus

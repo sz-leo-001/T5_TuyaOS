@@ -26,7 +26,9 @@ menuconfig APP_CONFIG
 
     config T5AI_BM
         bool "T5AI_BM"
-
+        select LCD_SPI_DISPLAY
+        select LV_COLOR_16_SWAP
+    
     config T5AI_BOARD
         bool "T5AI_BOARD"
     
@@ -69,6 +71,12 @@ menuconfig APP_CONFIG
         select DMIC_DUAL_NC_ALGRITHMS_OPEN
 
     if (T5AI_BOARD_EYES)
+        config LCD_SPI_DEVICE_NUM
+            int "LCD_SPI_DEVICE_NUM"
+            default 1
+    endif
+
+    if (T5AI_BM)
         config LCD_SPI_DEVICE_NUM
             int "LCD_SPI_DEVICE_NUM"
             default 1
