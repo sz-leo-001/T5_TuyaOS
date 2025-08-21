@@ -36,7 +36,7 @@ const lcd_device_t *lcd_devices[] =
 #if CONFIG_LCD_SPI_GC9A01
 	&lcd_device_gc9a01,
 #endif
-
+	&lcd_device_gc9d01,
     &lcd_device_t35p128cq,
 #if CONFIG_LCD_ILI9488
     &lcd_device_ili9488,
