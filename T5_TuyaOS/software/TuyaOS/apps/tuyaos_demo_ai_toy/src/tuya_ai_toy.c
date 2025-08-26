@@ -451,6 +451,18 @@ STATIC VOID ai_toy_key_process(UINT_T port, PUSH_KEY_TYPE_E type, INT_T cnt)
         bm_open_voice();
         audio_recorder_stop();
         tal_sw_timer_stop(s_ai_toy->idle_timer);
+    } else if (type == NORMAL_KEY) {
+        //tuya_speaker_service_tone_play("https://ice-public-1254153901.cos.ap-shanghai.myqcloud.com/test/m4/许嵩-玫瑰花的葬礼.mp3");
+        CHAR_T *request_id = "TriggerAiChat";
+        CHAR_T *content = "你好呀,今天天气怎么样？";
+        rt  = ty_ai_proc_event_send(s_ai_toy->llm, AI_PROC_INTERRUPT_EVENT, NULL, 0);
+        rt |= ty_ai_proc_event_send(s_ai_toy->llm, AI_PROC_SKILL_EVENT, request_id, strlen(request_id));
+        rt |= ty_ai_proc_event_send(s_ai_toy->llm, AI_PROC_TEXT_EVENT, content, strlen(content));
+        rt |= ty_ai_proc_event_send(s_ai_toy->llm, AI_PROC_FINSH_EVENT, NULL, 0);
+        if (OPRT_OK != rt) {
+            TAL_PR_ERR("ty_ai_proc_event_send failed");
+            return OPRT_COM_ERROR;
+        }
     }
 }
 

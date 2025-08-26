@@ -115,7 +115,7 @@ OPERATE_RET gui_img_load_psram(char *filename, lv_img_dsc_t *img_dst)
 
     res = lv_fs_open(&file, filename, LV_FS_MODE_RD);
     if (res != LV_FS_RES_OK) {
-        LV_LOG_ERROR("Failed to open file: %s\n", filename);
+        LV_LOG_ERROR("Failed to open file: %s,%d\n", filename,res);
         return ret;
     }
 

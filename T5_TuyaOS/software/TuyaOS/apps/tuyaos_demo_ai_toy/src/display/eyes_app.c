@@ -26,12 +26,12 @@ static lv_img_dsc_t gif_files[11];
 
 static const gui_emotion_t gif_emotion[] = {
     {&Nature128,        "neutral"     },
-    {&Fearful128,       "fearful"     },
-    {&Loving128,        "lovestruck"  },
-    {&Think128,         "thinking"    },
-    {&Confused128,      "confused"    },
-    {&Delicious128,     "delicious"   },
-    {&Disappointed128,  "disappointed"},
+    {&gif_files[2],       "fearful"     },
+    {&gif_files[3],        "lovestruck"  },
+    {&gif_files[4],         "thinking"    },
+    {&gif_files[5],      "confused"    },
+    {&gif_files[6],     "delicious"   },
+    {&gif_files[7],  "disappointed"},
     /*----------------------------------- */
     {&gif_files[0],     "angry"       },
     {&gif_files[0],     "annoyed"     },
@@ -51,6 +51,7 @@ static const gui_emotion_t gif_emotion[] = {
 void eyes_gif_load(void)
 {
     int i = 0;
+    OPERATE_RET rt = OPRT_OK;
 
     static bool init = false;
 
@@ -59,23 +60,24 @@ void eyes_gif_load(void)
     }
     
     char *gif_file_path[] = {
-        "/Embarrassed.gif",
-        "/Shocked.gif",     //! suprise
-        "/Suprising.gif",   //! happy
-        "/Laughing.gif",
-        "/Sleepy.gif",
-        "/Crying.gif",
-        "/Relaxing.gif",
-        "/Winking.gif",
-        "/Cool.gif",
-        "/Silly.gif"
+        "/gif/Embarrassed.gif",
+        "/gif/Shocked.gif",     //! suprise
+        "/gif/Suprising.gif",   //! happy
+        "/gif/Laughing.gif",
+        "/gif/Sleepy.gif",
+        "/gif/Embarrassed.gif",
+        "/gif/Shocked.gif",
+        "/gif/Suprising.gif",
+        "/gif/Laughing.gif",
+        "/gif/Sleepy.gif"
     };
 
     gif_files[0] = Angry;
 
     for (i = 0; i < sizeof(gif_file_path) / sizeof(gif_file_path[0]); i++) {
-        gui_img_load_psram(gif_file_path[i], &gif_files[i + 1]);
+        rt |= gui_img_load_psram(gif_file_path[i], &gif_files[i + 1]);
     }
+    bk_printf("[%s %d]--------------------------(%d)\r\n", __func__, __LINE__, rt);
 
     init = true;
 }
@@ -85,6 +87,7 @@ void eyes_emotion_flush(char  *emotion)
     uint8_t index = 0;
 
     index = gui_emotion_find(gif_emotion, CNTSOF(gif_emotion), emotion);
+    bk_printf("[%s %d]--------------------------(%s,%d,%d)\r\n", __func__, __LINE__,emotion,index,current_gif_index);
 
     if (current_gif_index == index) {
         return;
@@ -143,6 +146,7 @@ void tuya_eyes_init(void)
 void tuya_eyes_app(TY_DISPLAY_MSG_T *msg)
 {
     uint8_t emoji;
+    bk_printf("[%s %d]--------------------------(%d)\r\n", __func__, __LINE__,msg->type);
 
     switch (msg->type)
     {
